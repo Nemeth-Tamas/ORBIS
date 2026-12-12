@@ -54,7 +54,22 @@ The IXP switching fabric itself is Layer 2. The route server has its own ASN and
 
 These are aggregate reservations, not a final interface-level addressing scheme. More specific allocations for loopbacks, point-to-point links, peering LANs, customer pools, DNS and services will be maintained in machine-readable inventory files before topology expansion.
 
-## 4. Addressing rules
+## 4. First topology: NovaTel and FiberLink
+
+| Segment | IPv4 | IPv6 | Endpoints |
+|---|---|---|---|
+| Containerlab management bridge | 172.31.251.0/24 | None initially | Container control plane only; no masquerade |
+| NovaTel customer LAN | 198.18.16.0/24 | 2001:db8:101:1::/64 | NovaTel .1 / ::1; customer .10 / ::10 |
+| FiberLink customer LAN | 198.18.32.0/24 | 2001:db8:102:1::/64 | FiberLink .1 / ::1; customer .10 / ::10 |
+| NovaTel–FiberLink eBGP link | 10.0.12.0/31 | 2001:db8:12::/127 | NovaTel .0 / ::; FiberLink .1 / ::1 |
+
+Router IDs:
+- NovaTel: 10.255.1.1
+- FiberLink: 10.255.2.1
+
+The two providers peer using both IPv4 and IPv6 neighbor sessions over the same point-to-point link. Each provider imports only the other provider's customer prefix and exports only its own. Customer endpoints use their local ISP router as the default gateway. The ISP routers have no default route in this first experiment.
+
+## 5. Addressing rules
 
 - Every router gets a stable loopback address.
 - Point-to-point links use small dedicated subnets; use /31 for IPv4 and /127 for IPv6 where supported and appropriate.
@@ -65,10 +80,9 @@ These are aggregate reservations, not a final interface-level addressing scheme.
 - IPv6 ULA is not a substitute for the synthetic global-like prefix when testing Internet routing.
 - All address allocations should eventually be generated from one canonical YAML inventory and checked for overlap in CI.
 
-## 5. Future IPAM inventory
+## 6. Future IPAM inventory
 
 The planned machine-readable source will live under inventory/, with separate records for:
-
 - autonomous systems and operator metadata;
 - IPv4 and IPv6 prefix ownership;
 - loopbacks and infrastructure subnets;
