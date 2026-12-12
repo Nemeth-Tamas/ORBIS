@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+NOVATEL="clab-orbis-firstnet-novatel"
+FIBERLINK="clab-orbis-firstnet-fiberlink"
+CUSTOMER_NOVATEL="clab-orbis-firstnet-customer-novatel"
+CUSTOMER_FIBERLINK="clab-orbis-firstnet-customer-fiberlink"
+
+require_running() {
+  local name="$1"
+  local running
+  running="$(docker inspect --format '{{.State.Running}}' "${name}" 2>/dev/null || true)"
+  if [[ "${running}" != "true" ]]; then
+    echo "FAIL: ${name} is not running. Deploy the topology first." >&2
+    exit 1
+  fi
+}
+
+assert_bgp_established() {
+  local node="$1"
+  local peer="$2"
+  local family="$3"
+  local output
+
+  output="$(docker exec "${node}" vtysh -c "show bgp ${family} unicast neighbors ${peer}" 2>&1 || true)"
+  if ! grep -q "BGP state = Established" <<<"${output}"; then
+    echo "FAIL: ${family} BGP session from ${node} to ${peer} is not Established." >&2
+    printf '%s\n' "${output}" >&2
+    exit 1
+  fi
+  echo "PASS: ${family} BGP session to ${peer} is Established."
+}
+
+assert_no_router_default() {
+  local node="$1"
+  local v4 v6
+
+  v4="$(docker exec "${node}" ip route show default)"
+  v6="$(docker exec "${node}" ip -6 route show default)"
+  if [[ -n "${v4}" || -n "${v6}" ]]; then
+    echo "FAIL: ${node} unexpectedly has a default route." >&2
+    printf 'IPv4: %s\nIPv6: %s\n' "${v4}" "${v6}" >&2
+    exit 1
+  fi
+  echo "PASS: ${node} has no IPv4 or IPv6 default route."
+}
+
+for node in "${NOVATEL}" "${FIBERLINK}" "${CUSTOMER_NOVATEL}" "${CUSTOMER_FIBERLINK}"; do
+  require_running "${node}"
+done
+
+echo
+echo "=== BGP session checks ==="
+assert_bgp_established "${NOVATEL}" "10.0.12.1" "ipv4"
+assert_bgp_established "${NOVATEL}" "2001:db8:12::1" "ipv6"
+assert_no_router_default "${NOVATEL}"
+assert_no_router_default "${FIBERLINK}"
+
+echo
+echo "=== Learned routes ==="
+docker exec "${NOVATEL}" vtysh -c "show ip route 198.18.32.0/24"
+docker exec "${NOVATEL}" vtysh -c "show ipv6 route 2001:db8:102:1::/64"
+docker exec "${FIBERLINK}" vtysh -c "show ip route 198.18.16.0/24"
+docker exec "${FIBERLINK}" vtysh -c "show ipv6 route 2001:db8:101:1::/64"
+
+echo
+echo "=== Customer reachability ==="
+docker exec "${CUSTOMER_NOVATEL}" ping -4 -c 3 -W 2 198.18.32.10
+docker exec "${CUSTOMER_NOVATEL}" ping -6 -c 3 -W 2 2001:db8:102:1::10
+docker exec "${CUSTOMER_FIBERLINK}" ping -4 -c 3 -W 2 198.18.16.10
+docker exec "${CUSTOMER_FIBERLINK}" ping -6 -c 3 -W 2 2001:db8:101:1::10
+
+echo
+echo "=== IPv4 and IPv6 path traces ==="
+docker exec "${CUSTOMER_NOVATEL}" traceroute -n -m 5 -w 1 -q 1 198.18.32.10 || true
+docker exec "${CUSTOMER_NOVATEL}" traceroute -6 -n -m 5 -w 1 -q 1 2001:db8:102:1::10 || true
+
+echo
+echo "=== No accidental public egress from customer nodes ==="
+if docker exec "${CUSTOMER_NOVATEL}" ping -4 -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
+  echo "FAIL: NovaTel customer can reach public IPv4 1.1.1.1." >&2
+  exit 1
+else
+  echo "PASS: NovaTel customer cannot reach public IPv4 1.1.1.1."
+fi
+
+if docker exec "${CUSTOMER_NOVATEL}" ping -6 -c 1 -W 2 2606:4700:4700::1111 >/dev/null 2>&1; then
+  echo "FAIL: NovaTel customer can reach public IPv6 2606:4700:4700::1111." >&2
+  exit 1
+else
+  echo "PASS: NovaTel customer cannot reach public IPv6 2606:4700:4700::1111."
+fi
+
+echo
+echo "All first-network functional checks passed."
+echo "This does not by itself complete M0 isolation: host forwarding/firewall rules and the disconnected-WAN test remain required."
