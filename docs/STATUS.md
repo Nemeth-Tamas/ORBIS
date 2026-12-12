@@ -6,9 +6,9 @@ Last updated: 2026-12-12
 
 **M0 — Foundation and isolation**
 
-Current sub-step: **M0.3 — Guest installed; temporary SSH access works; establish permanent management access.**
+Current sub-step: **M0.3 — Guest installed; SSH retry limit verified; establish permanent management access.**
 
-Ubuntu Server is installed and running inside the Hyper-V VM. SSH access has been established through the temporary Hyper-V Default Switch adapter. The internal management adapter is present in the guest as a second interface but is currently DOWN and has not yet been mapped by MAC address.
+Ubuntu Server is installed and running inside the Hyper-V VM. SSH access currently works through the temporary Hyper-V Default Switch adapter. The management adapter has been positively identified as guest interface `eth1` by matching its MAC address to the Hyper-V adapter. It is still DOWN and has not yet been configured with its static management address.
 
 ## Host and VM configuration
 
@@ -43,7 +43,7 @@ Guest output:
 | Guest interface | Current state | Address | Interpretation |
 |---|---|---|---|
 | eth0 | UP | 172.30.216.233/20 | DHCP address on Hyper-V Default Switch; SSH currently works through this path |
-| eth1 | DOWN | None | Expected to be the Orbis-MGMT adapter, but confirm by matching MAC addresses |
+| eth1 | DOWN | None | Confirmed Orbis-MGMT adapter; MAC `00:15:5d:01:02:0d` matches Hyper-V Management adapter |
 | lo | UP | 127.0.0.1/8, ::1/128 | Loopback |
 
 Current guest default route:
@@ -60,13 +60,13 @@ Planned permanent management addressing:
 | Default gateway on management interface | None |
 | DNS on management interface | None required for the initial static management link |
 
-Do not assume eth0/eth1 ordering. Match guest interface MAC addresses against Get-VMNetworkAdapter -VMName Orbis before applying Netplan.
+Interface mapping is confirmed by MAC address: guest `eth0` (`00:15:5d:01:02:0c`) is Hyper-V `Provisioning-WAN` on Default Switch; guest `eth1` (`00:15:5d:01:02:0d`) is Hyper-V `Management` on Orbis-MGMT.
 
 ## SSH
 
 - OpenSSH access from Windows through the Default Switch is working, as reported by the operator.
-- User requests MaxAuthTries 20 for the current setup.
-- This setting has **not yet been confirmed applied**. Configure it using an sshd drop-in, validate with sshd -t, reload SSH, and verify with sshd -T | grep '^maxauthtries'.
+- `/etc/ssh/sshd_config.d/00-orbis.conf` now sets `MaxAuthTries 20`.
+- `sshd -t` passed, SSH was reloaded, and `sshd -T | grep '^maxauthtries'` returned `maxauthtries 20`.
 - Do not weaken unrelated SSH settings or enable root login as part of this change.
 
 ## Confirmed vs unconfirmed
@@ -83,14 +83,14 @@ Do not assume eth0/eth1 ordering. Match guest interface MAC addresses against Ge
 - [x] /dev/kvm character device node exists.
 - [x] Temporary Default Switch interface has DHCP connectivity.
 - [x] SSH access through the Default Switch works.
-- [x] Internal Orbis-MGMT switch and second VM adapter were created; guest eth1 is currently DOWN.
+- [x] SSH `MaxAuthTries 20` configured and verified with the effective sshd configuration.
+- [x] Guest NICs matched to Hyper-V adapters by MAC: eth0=Provisioning-WAN; eth1=Management/Orbis-MGMT.
 
 ### Not yet verified
 
 - [ ] Hyper-V Dynamic Memory settings confirmed with Get-VMMemory.
 - [ ] Dynamic Memory ballooning behavior confirmed in Ubuntu.
-- [ ] SSH MaxAuthTries 20 configured and verified.
-- [ ] Guest interface MAC addresses matched to Hyper-V adapter names/switches.
+
 - [ ] Static guest management address 172.31.250.2/24 configured.
 - [ ] Windows can SSH to guest over Orbis-MGMT.
 - [ ] Management interface has no default route.
@@ -104,28 +104,12 @@ Do not assume eth0/eth1 ordering. Match guest interface MAC addresses against Ge
 
 ## Immediate next actions
 
-### 1. Configure SSH authentication retry limit
-
-On Ubuntu, create /etc/ssh/sshd_config.d/00-orbis.conf with:
-
-~~~bash
-sudo tee /etc/ssh/sshd_config.d/00-orbis.conf >/dev/null <<'EOF'
-MaxAuthTries 20
-EOF
-
-sudo sshd -t &&
-sudo systemctl reload ssh &&
-sudo sshd -T | grep '^maxauthtries'
-~~~
-
-Expected verification output: maxauthtries 20.
-
-### 2. Verify Hyper-V settings and adapter mapping from elevated Windows PowerShell
+### 1. Verify Hyper-V memory and host management address from elevated Windows PowerShell
 
 ~~~powershell
 Get-VM -Name Orbis | Format-List Name, State, Generation, ProcessorCount
 Get-VMMemory -VMName Orbis | Format-List DynamicMemoryEnabled, Startup, Minimum, Maximum, Buffer, Priority
-Get-VMNetworkAdapter -VMName Orbis | Format-Table Name, SwitchName, MacAddress, Status
+Get-NetIPAddress -InterfaceAlias 'vEthernet (Orbis-MGMT)' -AddressFamily IPv4 | Format-Table IPAddress, PrefixLength, AddressState
 ~~~
 
 ### 3. Match guest interface MAC addresses
@@ -152,21 +136,21 @@ Compare these MAC addresses with the Hyper-V adapter output. Identify which gues
 - Verify Windows can reach and SSH to 172.31.250.2.
 - Verify that management does not become a forwarding path.
 
-### 5. Verify KVM and memory behavior
+### 4. Verify KVM and memory behavior
 
 - Check /dev/kvm permissions and test opening/using KVM from the guest.
 - Run a small QEMU/KVM acceleration check before deciding whether CHR is practical.
 - Verify Hyper-V memory configuration and guest balloon response.
 - If KVM is unavailable, continue with FRR/Linux-container milestones; do not let CHR block the project.
 
-### 6. Install the lab runtime
+### 5. Install the lab runtime
 
 - Install Docker Engine.
 - Install and pin Containerlab.
 - Record exact versions and image references.
 - Deploy a minimal topology before adding ISP infrastructure.
 
-### 7. Prove isolation
+### 6. Prove isolation
 
 Before normal experiments:
 - Disconnect Provisioning-WAN.
@@ -179,12 +163,11 @@ Before normal experiments:
 ## Decisions still open
 
 - Confirm actual Hyper-V Dynamic Memory settings and balloon behavior.
-- Confirm which guest interface maps to Orbis-MGMT by MAC address.
-- Confirm MaxAuthTries 20 after applying the sshd drop-in.
+- Confirm the host-side Orbis-MGMT IPv4 address is 172.31.250.1/24.
 - Confirm actual nested KVM acceleration.
 - Confirm Docker/Containerlab versions before pinning them in project lock files.
 - Decide whether Containerlab's management network needs a custom, non-egress configuration after inspecting its default behavior.
 
 ## Session handover
 
-**Next chat should start here:** set and verify SSH MaxAuthTries 20, verify Hyper-V Dynamic Memory from Windows, and match guest NICs to Hyper-V adapters by MAC. Then configure 172.31.250.2/24 on the actual Orbis-MGMT interface and prove SSH works there before disconnecting the Default Switch adapter. Do not start building the ISP topology until the management path and isolation boundary are understood.
+**Next chat should start here:** verify Hyper-V Dynamic Memory and the Windows host's Orbis-MGMT address, inspect the existing Netplan YAML, then configure `eth1` as 172.31.250.2/24 without a gateway. Prove Windows-to-guest SSH over Orbis-MGMT before disconnecting the Default Switch adapter. Do not start building the ISP topology until the management path and isolation boundary are understood.
