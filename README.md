@@ -41,7 +41,7 @@ The project runs on the **main Windows PC**, not Nimbus.
 | vCPU | 12 |
 | Memory | Dynamic; 4 GB startup, 2 GB minimum, 16 GB maximum |
 | Virtual disk | 200 GB dynamically expanding VHDX |
-| VM storage | E:\Hyper-V\Orbis |
+| VM storage | E:\\Hyper-V\\Orbis |
 | Guest OS | Ubuntu Server 24.04 LTS |
 | Nested virtualization | Enabled in Hyper-V; guest KVM support still to be verified |
 
@@ -92,4 +92,4 @@ Never commit credentials, private keys, production configurations containing sec
 
 ## Current phase
 
-**M0 — Foundation and isolation.** The Hyper-V VM has been created and is booting the Ubuntu Server installer. Ubuntu installation, guest networking, SSH, Docker, Containerlab, KVM and isolation tests are not yet confirmed. See [current status](docs/STATUS.md).
+**M0 — Foundation and isolation.** Ubuntu Server 24.04.5 LTS is installed on the Hyper-V VM. SSH currently works through the temporary Default Switch adapter. Next: configure and verify SSH MaxAuthTries 20, map the guest interfaces to Hyper-V switches by MAC address, establish the static Orbis-MGMT SSH path, and verify nested KVM and Dynamic Memory. See [current status](docs/STATUS.md).
