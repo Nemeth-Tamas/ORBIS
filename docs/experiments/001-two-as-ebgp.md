@@ -107,7 +107,7 @@ bash scripts/destroy-first-network.sh
 | 6 | Traceroute shows the two-ISP path | Passed for IPv4 and IPv6 |
 | 7 | Neither ISP router has an IPv4 or IPv6 default route | Passed |
 | 8 | Customer nodes cannot reach public IPv4 or IPv6 test destinations through their ISP | Passed |
-| 9 | No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network | In progress; manual IPv4 bypass blocked, persistent policy and Windows/disconnected-WAN gates pending |
+| 9 | No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network | In progress; persistent policy installed and enabled, IPv4 bypass blocked from both customers; restart/reboot, host-local, Windows and disconnected-WAN gates pending |
 
 ## Expected next experiment
 
