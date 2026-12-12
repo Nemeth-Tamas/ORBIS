@@ -83,7 +83,7 @@ The first successful deployment created this bridge and assigned:
 - FiberLink router: 172.31.251.4.
 - NovaTel router: 172.31.251.5.
 
-This bridge is an out-of-band control path for the containers, not simulated Internet transit. Its configuration is in place, but the host's forwarding and Docker firewall rules still require audit. The topology is not declared isolated until the explicit egress and disconnected-WAN tests pass.
+This bridge is an out-of-band control path for the containers, not simulated Internet transit. The Docker network currently reports Internal=false and nat-unprotected gateway mode, although IP masquerading is disabled and Containerlab external access is disabled. ORBIS therefore adds a host forwarding policy in Docker's DOCKER-USER chain. The policy blocks routed traffic both from and into the management bridge for IPv4 and IPv6. The manually tested rules blocked the forced IPv4 host-egress attempt; the persistent implementation is committed but still needs to be installed and verified on the guest.
 
 ### 4.4 Simulated data plane
 
@@ -105,19 +105,33 @@ The successful initial deployment created these links:
 - novatel:eth2 ↔ fiberlink:eth2.
 - fiberlink:eth1 ↔ customer-fiberlink:eth1.
 
-Each ISP is configured to advertise only its own customer prefix. Both ISP routers are configured without a default route in the initial topology. Each customer uses its local ISP router as the default gateway. Thus there is no intended simulated upstream transit or public Internet route in the first experiment. Actual BGP and forwarding behavior remain to be tested.
+Each ISP advertises only its own customer prefix. Both ISP routers have no default route, and each customer uses its local ISP router as its default gateway. All four dual-stack eBGP sessions are Established, the remote customer prefixes are installed, and bidirectional IPv4/IPv6 customer pings and traceroutes have passed. Public IPv4/IPv6 egress tests through the ISP routers fail as expected.
 
-### 4.5 Isolation acceptance checks
+### 4.5 Host forwarding policy
+
+The host's IPv4 forwarding is enabled for Docker, so the global FORWARD default policy alone is not a sufficient boundary. Docker installs its own forwarding ACCEPT rules. ORBIS uses a dedicated ORBIS-ISOLATION chain, jumped to from the start of DOCKER-USER in both iptables and ip6tables.
+
+For each protected management bridge:
+- Drop forwarded packets arriving from that bridge and leaving through another interface.
+- Drop forwarded packets arriving from another interface and entering that bridge.
+- Return all unrelated forwarded traffic to Docker's normal processing.
+
+The policy does not affect Layer-2 traffic between peers on the same bridge. It does not filter host-local INPUT/OUTPUT traffic or Windows/Hyper-V routing. See docs/security/host-isolation.md for implementation, tests and limitations.
+
+### 4.6 Isolation acceptance checks
 
 Before normal experiments:
 - Provisioning-WAN is disconnected.
 - Orbis-MGMT has no default gateway on the Ubuntu guest.
-- No forwarding exists between Provisioning-WAN, Orbis-MGMT and the lab management bridge.
+- IPv4 and IPv6 DOCKER-USER policies block forwarding both into and out of each ORBIS management bridge.
+- Forced IPv4 host-gateway probes from simulated customers fail and increment the ORBIS DROP counter when the host has an upstream default route.
 - No simulated router or customer network has a path to the physical LAN.
 - IPv4 public-address connectivity from simulated nodes fails.
 - IPv6 global-address connectivity from simulated nodes fails.
-- DNS tests use the lab's own hierarchy and do not silently fall back to public resolvers.
+- Host-local services reachable from the Docker bridge are inventoried and explicitly reviewed.
+- Windows Hyper-V routing, forwarding and Internet Connection Sharing are checked.
 - Windows can still reach Ubuntu over Orbis-MGMT.
+- Functional tests pass again with Provisioning-WAN disconnected.
 
 Isolation must be tested, not inferred from the topology drawing or the absence of a default route in one node.
 
