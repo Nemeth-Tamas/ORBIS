@@ -6,22 +6,22 @@ Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, 
 
 ## M0 — Foundation and isolation
 
-**Current status: In progress**
+**Current status: Foundation passed; isolation acceptance still in progress.**
 
 | Sub-step | Work | Status | Acceptance criteria |
 |---|---|---|---|
-| M0.1 | Create Hyper-V VM | Passed | Generation 2, 12 vCPU, Dynamic Memory 2/4/16 GiB, buffer/priority and dynamically expanding VHDX verified |
+| M0.1 | Create Hyper-V VM | Passed | Generation 2, 12 vCPU, fixed 16 GiB RAM and dynamically expanding VHDX verified |
 | M0.2 | Install Ubuntu Server 24.04 | Passed | Ubuntu Server 24.04.5 boots cleanly |
 | M0.3 | Configure management networking and SSH | Passed | Windows reaches guest over Orbis-MGMT; no guest management gateway; SSH login tested |
-| M0.4 | Capture initial resource baseline | Passed | CPU, guest-visible RAM, swap, storage and relevant kernel modules recorded |
+| M0.4 | Capture resource baseline | Passed | CPU, fixed guest-visible RAM, swap, storage and relevant kernel modules recorded |
 | M0.5 | Verify nested KVM for CHR | Deferred | Not required for FRR/container-based mini-Internet; revisit only if a VM-based appliance is needed |
-| M0.6 | Install Docker and Containerlab | In progress | Docker and Containerlab installed; hello-world passed; non-root docker/clab_admins access and first deployment pending |
-| M0.7 | Deploy first topology | In progress | Two ISPs, two customer endpoints and dual-stack eBGP deploy reproducibly |
+| M0.6 | Install Docker and Containerlab | Passed | Docker and Containerlab installed; hello-world passed; non-root docker/clab_admins access verified |
+| M0.7 | Deploy first topology | In progress | Four nodes deployed and three links created; dual-stack eBGP, route exchange and customer forwarding still need validation |
 | M0.8 | Prove lab isolation | Not started | No simulated IPv4/IPv6 egress to physical/public networks; management SSH remains available |
 
 ## M1 — First two-AS Internet
 
-**Status: In progress — topology and configuration committed; deployment/tests pending**
+**Status: In progress — first deployment succeeded; routing and customer data-plane tests pending.**
 
 - NovaTel AS65101 and FiberLink AS65102.
 - Dual-stack eBGP over a point-to-point interconnect.
@@ -151,6 +151,6 @@ Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, 
 1. Configuration and topology are committed.
 2. Acceptance tests are repeatable.
 3. Actual results are recorded; failed tests are not hidden.
-4. Resource consumption and relevant convergence measurements are recorded.
+4. Resource use and relevant convergence measurements are recorded.
 5. docs/STATUS.md and this roadmap are updated.
 6. Known limitations and next steps are documented.
