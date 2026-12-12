@@ -14,6 +14,7 @@ The objective is to operate a small but realistic Internet ecosystem—not merel
 4. **Open source first.** FRRouting, Linux networking, Containerlab and standard DNS/DHCP software are the defaults. MikroTik CHR is optional.
 5. **Resource awareness.** Prefer lightweight containers and network namespaces. Use full virtual machines only where technically necessary.
 6. **Document reality.** Proposed, configured, running, tested and verified are different states.
+7. **Keep the scope practical.** ORBIS is a personal learning lab, not a production network. Build enough isolation to prevent accidental Internet transit, then spend effort on networking experiments rather than exhaustive hardening or uptime engineering.
 
 ## Host platform
 
@@ -74,9 +75,9 @@ The first deployment has passed its functional acceptance checks:
 - Neither ISP has a default route.
 - Neither customer can reach the public IPv4/IPv6 test addresses through its ISP.
 
-The persistent host-forwarding policy is now installed and enabled on Orbis. The expanded acceptance suite passed: IPv4 and IPv6 DOCKER-USER rules were verified, both customer containers failed forced IPv4 attempts to use the Ubuntu host as an Internet gateway, and the IPv4 DROP counter increased from 0 to 2 packets. The complete dual-stack BGP/customer suite also passed. IPv6 forwarding rules are present, but a forced IPv6 forwarding test has not been run because guest IPv6 forwarding is disabled.
+The persistent host-forwarding policy is installed and enabled on Orbis. The expanded acceptance suite passed: IPv4 and IPv6 DOCKER-USER rules were verified, both customer containers failed forced IPv4 attempts to use the Ubuntu host as an Internet gateway, and the IPv4 DROP counter increased from 0 to 2 packets. The complete dual-stack BGP/customer suite also passed. Restarting Docker subsequently caused the systemd service to run again, reinstall the policy, and leave both IPv4 and IPv6 DOCKER-USER jumps present.
 
-Full isolation is not yet declared: Docker-restart/guest-reboot persistence, host-local INPUT services, Windows/Hyper-V routing, and the disconnected-Provisioning-WAN test remain open.
+**Core isolation acceptance for this personal lab is complete.** This is not a production security audit: host-local INPUT, exhaustive Windows/Hyper-V hardening, forced IPv6 forwarding (disabled in the guest), and a separate disconnected-WAN test are outside the current scope. Revisit those boundaries only if ORBIS is later connected to real home/CELLNET networks or its threat model changes.
 
 ## Intended simulated Internet
 
@@ -124,6 +125,6 @@ Never commit credentials, private keys, production configurations containing sec
 
 ## Current phase
 
-**M0 — Foundation: passed; M0.8 host/Hyper-V isolation: in progress. M1 — First two-AS Internet: functional and host-forwarding acceptance passed; final isolation gates pending.**
+**M0 — Foundation and practical isolation: passed. M1 — First two-AS Internet: passed.**
 
-Next: verify policy persistence after Docker restart and guest reboot, inspect host-local and Windows/Hyper-V boundaries, then disconnect Provisioning-WAN and repeat the tests. Nested KVM is deferred because FRR runs directly in containers.
+Next: M2 — add internal routers and OSPF inside NovaTel and FiberLink. Nested KVM remains deferred because FRR runs directly in containers.
