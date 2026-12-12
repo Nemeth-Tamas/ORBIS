@@ -1,6 +1,6 @@
 # Experiment 001 — First two-AS Internet
 
-**State: Deployed; BGP, route exchange and customer data-plane validation pending.**
+**State: Functional acceptance passed; host and Windows isolation gates in progress.**
 
 ## Objective
 
@@ -58,7 +58,7 @@ Containerlab reported these links created:
 - novatel:eth2 ↔ fiberlink:eth2
 - fiberlink:eth1 ↔ customer-fiberlink:eth1
 
-The container startup and link creation are verified. BGP Established state, route installation, customer-to-customer forwarding and isolation are not yet verified.
+The container startup and link creation are verified. All four IPv4/IPv6 eBGP sessions reached Established. Each ISP installed the remote customer's IPv4 and IPv6 prefix. Both customers passed bidirectional three-packet IPv4 and IPv6 pings with 0% packet loss. Traceroutes showed the customer gateway, inter-AS peer and remote customer. Neither ISP had a default route, and public IPv4/IPv6 egress tests through the ISP routers failed.
 
 ## Isolation design
 
@@ -70,7 +70,9 @@ The container startup and link creation are verified. BGP Established state, rou
 - The FRR containerlab image removes its management-interface default routes.
 - Customer nodes use their ISP as the default gateway; the ISP routers have no default route.
 
-These controls are configuration, not proof. Verify customer IPv4/IPv6 public egress fails, audit the Ubuntu host's forwarding and Docker firewall rules, disconnect Provisioning-WAN, and repeat the tests before declaring isolation complete.
+The Ubuntu host has IPv4 forwarding enabled for Docker, while IPv6 forwarding is disabled. Docker's FORWARD chain accepted traffic originating on the management bridge, so a separate DOCKER-USER policy is required. The user manually added IPv4 and IPv6 DROP rules in both forwarding directions. A forced route from the NovaTel customer via the Docker bridge gateway 172.31.251.1 to 1.1.1.1 failed, and the IPv4 DROP counter increased by 3 packets / 252 bytes. The temporary route was removed and normal customer connectivity still passed.
+
+Persistent implementation is now committed in scripts/apply-host-isolation.sh and systemd/orbis-host-isolation.service. The installer and expanded test are also committed, but have not yet been run on Orbis. Windows/Hyper-V, host-local INPUT and disconnected-WAN checks remain open.
 
 ## Images
 
@@ -86,6 +88,7 @@ From the repository root on Orbis:
 ~~~bash
 bash scripts/pull-first-network-images.sh
 bash scripts/deploy-first-network.sh
+bash scripts/install-host-isolation.sh
 bash scripts/test-first-network.sh
 bash scripts/destroy-first-network.sh
 ~~~
@@ -94,15 +97,15 @@ bash scripts/destroy-first-network.sh
 
 | # | Acceptance criterion | Current state |
 |---:|---|---|
-| 1 | All four containers are running; customer endpoints become healthy | Passed on initial deployment |
-| 2 | NovaTel's IPv4 and IPv6 BGP sessions to FiberLink are Established | Pending |
-| 3 | Each ISP learns the other ISP's exact customer IPv4 and IPv6 prefixes | Pending |
-| 4 | Customer A reaches Customer B over IPv4 and IPv6 | Pending |
-| 5 | Customer B reaches Customer A over IPv4 and IPv6 | Pending |
-| 6 | Traceroute shows the two-ISP path | Pending |
-| 7 | Neither ISP router has an IPv4 or IPv6 default route | Pending runtime verification |
-| 8 | Customer nodes cannot reach public IPv4 or IPv6 test destinations | Pending |
-| 9 | No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network | Pending host-level verification |
+| 1 | All four containers are running; customer endpoints become healthy | Passed |
+| 2 | NovaTel's IPv4 and IPv6 BGP sessions to FiberLink are Established | Passed |
+| 3 | Each ISP learns and installs the other ISP's exact customer IPv4 and IPv6 prefixes | Passed |
+| 4 | Customer A reaches Customer B over IPv4 and IPv6 | Passed; 0% loss in recorded tests |
+| 5 | Customer B reaches Customer A over IPv4 and IPv6 | Passed; 0% loss in recorded tests |
+| 6 | Traceroute shows the two-ISP path | Passed for IPv4 and IPv6 |
+| 7 | Neither ISP router has an IPv4 or IPv6 default route | Passed |
+| 8 | Customer nodes cannot reach public IPv4 or IPv6 test destinations through their ISP | Passed |
+| 9 | No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network | In progress; manual IPv4 bypass blocked, persistent policy and Windows/disconnected-WAN gates pending |
 
 ## Expected next experiment
 
