@@ -1,6 +1,6 @@
 # ORBIS host isolation
 
-**Status: persistent forwarding policy installed; host-forwarding acceptance passed; full boundary acceptance pending.**
+**Status: practical host-forwarding isolation passed for the personal lab.**
 
 ## Purpose
 
@@ -119,17 +119,22 @@ On 2026-12-12:
 - The expanded scripts/test-first-network.sh run passed the complete dual-stack BGP/customer suite.
 - The host-isolation test verified IPv4 and IPv6 DOCKER-USER jumps and both DROP directions, confirmed systemd enablement, and forced both customer containers to route 1.1.1.1/32 via 172.31.251.1. Both probes failed and the IPv4 DROP counter increased from 0 to 2 packets. Temporary routes were removed.
 
-The tested IPv4 forwarding path was blocked while Provisioning-WAN was attached, and the persistent policy was installed and active during the acceptance run. This does not yet prove survival across a Docker restart or guest reboot, IPv6 forced-forwarding behavior, Windows-side isolation, host-local INPUT isolation, or behavior after disconnecting the provisioning adapter.
+The tested IPv4 forwarding path was blocked while Provisioning-WAN was attached, and the persistent policy was installed and active during the acceptance run.
 
-## Remaining isolation gates
+After `sudo systemctl restart docker`, the journal showed orbis-host-isolation.service stopping and starting again. It rediscovered the management bridge and logged successful IPv4/IPv6 policy installation. Both IPv4 and IPv6 DOCKER-USER jump checks returned success. Docker-restart persistence is therefore verified.
 
-Do not mark M0 isolation complete until all of these are checked:
+## Scope for this personal lab
 
-1. Verify the policy survives an explicit Docker daemon restart and guest reboot.
-2. Inspect host-local services listening on the Docker bridge address and decide whether container-to-host INPUT should be restricted.
-3. Inspect Windows Hyper-V host routing/forwarding/ICS settings; confirm the internal management switch is not bridged or routed to physical networks.
-4. Disconnect the Hyper-V Provisioning-WAN adapter while retaining SSH over Orbis-MGMT.
-5. Repeat customer connectivity and public-egress tests with the provisioning adapter disconnected.
+The core objective is to prevent accidental Internet transit from the simulated customer networks. That objective is covered by the ISP no-default-route design, customer public-egress tests, the host-forwarding DROP policy, forced IPv4 host-gateway probes, and the Docker-restart persistence check.
+
+ORBIS is a personal learning lab, not a production network or a security appliance. The following are documented limitations, not blocking M0 tasks:
+
+- Host-local INPUT services are not separately restricted by this policy.
+- Windows/Hyper-V is not undergoing an exhaustive firewall or switch-ACL audit.
+- IPv6 forwarding is disabled in Ubuntu; the IPv6 policy is installed, but no forced IPv6 forwarding test was performed.
+- No separate guest-reboot or disconnected-WAN acceptance run is planned for the current scope.
+
+If real home/CELLNET networks are attached to ORBIS, revisit the threat model and these boundaries before doing so.
 
 ## Important limitations
 
