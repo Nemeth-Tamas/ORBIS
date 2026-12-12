@@ -37,13 +37,12 @@ The project runs on the **main Windows PC**, not Nimbus.
 |---|---|
 | Generation | 2 |
 | vCPU | 12 |
-| Dynamic memory | 2 GiB minimum, 4 GiB startup, 16 GiB maximum |
-| Memory buffer / priority | 20% / 50 |
+| Memory | Fixed 16 GiB; Hyper-V Dynamic Memory disabled |
 | Virtual disk | 200 GB dynamically expanding VHDX |
 | Disk location | E:\Hyper-V\Orbis |
 | Guest OS | Ubuntu Server 24.04.5 LTS |
 
-The guest currently has approximately 1.8 GiB allocated at idle. Docker and Containerlab are installed; Docker's hello-world test passed. See [current status](docs/STATUS.md).
+The fixed-memory configuration was verified after reboot. Ubuntu reported approximately 15 GiB total and 14 GiB available at idle; Docker reported 16,766,554,112 bytes of memory (approximately 15.62 GiB) and 12 CPUs. See current status in docs/STATUS.md.
 
 ### Hyper-V network adapters
 
@@ -54,7 +53,7 @@ Never bridge either adapter to the simulated data plane. Never enable Windows In
 
 ## First simulated Internet
 
-The first committed topology is a dual-stack eBGP peering between:
+The first topology is a dual-stack eBGP peering between:
 
 ~~~text
 Customer A                 Customer B
@@ -66,9 +65,9 @@ NovaTel AS65101  ========  FiberLink AS65102
              IPv4 + IPv6
 ~~~
 
-Each ISP advertises only its own synthetic customer prefix using explicit inbound/outbound policy. The topology is configured in Git but has not yet been deployed or tested.
+The first deployment has succeeded: both FRR routers and both customer containers are running, and Containerlab reports both customer endpoints healthy. BGP session state, route exchange and end-to-end customer connectivity have **not yet been verified**; those are the next acceptance checks.
 
-The management bridge is configured with IP masquerading disabled and external access disabled. This is not considered verified isolation until egress and host-forwarding tests pass.
+Each ISP is configured to advertise only its own synthetic customer prefix using explicit inbound/outbound policy. The management bridge is configured with IP masquerading disabled and external access disabled. This is not considered verified isolation until egress and host-forwarding tests pass.
 
 ## Intended simulated Internet
 
@@ -83,23 +82,25 @@ The eventual ecosystem will contain:
 - Redundant links, route failures, convergence measurements and automated recovery tests.
 - Virtual home and CELLNET networks in a later phase.
 
-All simulated addressing is lab-only. See [the addressing plan](docs/addressing-plan.md).
+All simulated addressing is lab-only. See the addressing plan in docs/addressing-plan.md.
 
 ## Repository map
 
-- [docs/STATUS.md](docs/STATUS.md) — exact current implementation state and next actions.
-- [docs/architecture.md](docs/architecture.md) — platform, network planes, topology and isolation design.
-- [docs/addressing-plan.md](docs/addressing-plan.md) — private ASNs and synthetic address allocations.
-- [docs/roadmap.md](docs/roadmap.md) — milestones and acceptance criteria.
-- [docs/experiments/001-two-as-ebgp.md](docs/experiments/001-two-as-ebgp.md) — first topology and acceptance tests.
-- [topology/first-network.clab.yml](topology/first-network.clab.yml) — Containerlab topology.
-- [configs/first-network](configs/first-network) — FRR startup configurations.
-- [scripts](scripts) — image pull, deploy, test and destroy scripts.
-- [AGENTS.md](AGENTS.md) — contributor and AI-assisted session instructions.
+- docs/STATUS.md — exact current implementation state and next actions.
+- docs/architecture.md — platform, network planes, topology and isolation design.
+- docs/addressing-plan.md — private ASNs and synthetic address allocations.
+- docs/roadmap.md — milestones and acceptance criteria.
+- docs/experiments/001-two-as-ebgp.md — first topology and acceptance tests.
+- topology/first-network.clab.yml — Containerlab topology.
+- configs/first-network — FRR startup configurations.
+- scripts — image pull, deploy, test and destroy scripts.
+- AGENTS.md — contributor and AI-assisted session instructions.
 
 ## Working agreement
 
 **The repository is the durable project memory.** At the start of a new chat or work session, read README.md, docs/STATUS.md and the relevant design documents.
+
+The default development workflow is VS Code Remote SSH: the assistant provides the exact path and complete code or patch in chat; the user applies it in VS Code, runs the supplied commands and shares the output. Direct GitHub-side edits are made only when explicitly requested.
 
 After each meaningful change:
 1. Update docs/STATUS.md with what actually happened.
@@ -112,6 +113,6 @@ Never commit credentials, private keys, production configurations containing sec
 
 ## Current phase
 
-**M0 — Foundation and isolation; first two-AS topology configured.**
+**M0 — Foundation: passed. M1 — First two-AS Internet: deployed; routing and data-plane validation in progress.**
 
-Next: grant notmikee Docker/Containerlab group access, pull the pinned images, deploy the NovaTel/FiberLink topology and verify dual-stack eBGP. Nested KVM is deferred because FRR runs directly in containers.
+Next: inspect IPv4 and IPv6 BGP state on both routers, verify the learned customer prefixes, then test bidirectional customer connectivity. Nested KVM is deferred because FRR runs directly in containers.
