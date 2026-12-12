@@ -40,3 +40,8 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+
+# Containerlab-generated lab directories and backups
+/clab-*/
+/topology/*.clab.yml.bak
