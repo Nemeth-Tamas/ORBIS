@@ -93,13 +93,13 @@ for network in "${NETWORKS[@]}"; do
   echo "Found ${network} -> ${bridge_if}"
 done
 
-if (("${#MISSING_NETWORKS[@]}" > 0)) && [[ "${REQUIRE_NETWORK}" -eq 1 ]]; then
+if ((${#MISSING_NETWORKS[@]} > 0)) && [[ "${REQUIRE_NETWORK}" -eq 1 ]]; then
   printf 'ERROR: Required ORBIS management network(s) missing: %s\n' \
     "${MISSING_NETWORKS[*]}" >&2
   exit 1
 fi
 
-if (("${#BRIDGES[@]}" == 0)); then
+if ((${#BRIDGES[@]} == 0)); then
   echo "No ORBIS management bridge exists yet; no firewall changes made."
   exit 0
 fi
