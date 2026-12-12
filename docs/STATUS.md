@@ -51,12 +51,12 @@ Current guest default route:
 - IPv4 default via 172.30.208.1 on eth0.
 - This is the temporary provisioning route and must be removed when Provisioning-WAN is disconnected.
 
-Planned permanent management addressing:
+Permanent management addressing (host side confirmed; guest side pending):
 
 | Endpoint | Address |
 |---|---|
-| Windows host vEthernet (Orbis-MGMT) | 172.31.250.1/24 |
-| Ubuntu guest management interface | 172.31.250.2/24 |
+| Windows host vEthernet (Orbis-MGMT) | 172.31.250.1/24 — confirmed Preferred |
+| Ubuntu guest management interface | 172.31.250.2/24 — planned, not yet configured |
 | Default gateway on management interface | None |
 | DNS on management interface | None required for the initial static management link |
 
@@ -85,6 +85,8 @@ Interface mapping is confirmed by MAC address: guest `eth0` (`00:15:5d:01:02:0c`
 - [x] SSH access through the Default Switch works.
 - [x] SSH `MaxAuthTries 20` configured and verified with the effective sshd configuration.
 - [x] Guest NICs matched to Hyper-V adapters by MAC: eth0=Provisioning-WAN; eth1=Management/Orbis-MGMT.
+- [x] Windows host Orbis-MGMT interface has 172.31.250.1/24 in Preferred state.
+- [x] Existing Netplan configuration inspected: only eth0 has DHCPv4 enabled; eth1 has no configuration.
 
 ### Not yet verified
 
@@ -104,12 +106,11 @@ Interface mapping is confirmed by MAC address: guest `eth0` (`00:15:5d:01:02:0c`
 
 ## Immediate next actions
 
-### 1. Verify Hyper-V memory and host management address from elevated Windows PowerShell
+### 1. Verify Hyper-V Dynamic Memory from elevated Windows PowerShell
 
 ~~~powershell
 Get-VM -Name Orbis | Format-List Name, State, Generation, ProcessorCount
 Get-VMMemory -VMName Orbis | Format-List DynamicMemoryEnabled, Startup, Minimum, Maximum, Buffer, Priority
-Get-NetIPAddress -InterfaceAlias 'vEthernet (Orbis-MGMT)' -AddressFamily IPv4 | Format-Table IPAddress, PrefixLength, AddressState
 ~~~
 
 ### 3. Match guest interface MAC addresses
@@ -170,4 +171,4 @@ Before normal experiments:
 
 ## Session handover
 
-**Next chat should start here:** verify Hyper-V Dynamic Memory and the Windows host's Orbis-MGMT address, inspect the existing Netplan YAML, then configure `eth1` as 172.31.250.2/24 without a gateway. Prove Windows-to-guest SSH over Orbis-MGMT before disconnecting the Default Switch adapter. Do not start building the ISP topology until the management path and isolation boundary are understood.
+**Next chat should start here:** verify Hyper-V Dynamic Memory, apply the documented Netplan drop-in to configure `eth1` as 172.31.250.2/24 without a gateway, then prove Windows-to-guest SSH over Orbis-MGMT before disconnecting the Default Switch adapter. Do not start building the ISP topology until the management path and isolation boundary are understood.
