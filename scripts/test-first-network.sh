@@ -121,4 +121,8 @@ assert_no_public_egress "${CUSTOMER_FIBERLINK}" "FiberLink customer"
 
 echo
 echo "All first-network functional checks passed."
-echo "This does not by itself complete M0 isolation: host forwarding/firewall rules and the disconnected-WAN test remain required."
+echo "Customer routing checks passed; running host forwarding isolation checks."
+
+bash "$(dirname -- "${BASH_SOURCE[0]}")/test-host-isolation.sh"
+
+echo "Windows/Hyper-V isolation, host-local INPUT policy, and the disconnected-WAN test remain separate acceptance gates."
