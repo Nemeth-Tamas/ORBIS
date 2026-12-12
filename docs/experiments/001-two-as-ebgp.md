@@ -1,6 +1,6 @@
 # Experiment 001 — First two-AS Internet
 
-**State: Configured; deployment and tests pending.**
+**State: Deployed; BGP, route exchange and customer data-plane validation pending.**
 
 ## Objective
 
@@ -36,6 +36,30 @@ The routers use the same point-to-point link for IPv4 and IPv6 BGP sessions:
 
 This deliberately starts with bilateral ISP peering, not transit. Transit providers and the IXP are later milestones.
 
+## Deployment record
+
+**Date:** 2026-12-12  
+**Containerlab:** 0.83.0  
+**Result:** Initial deployment successful.
+
+The first attempt failed during topology validation because startup-config paths pointed to topology/configs, which does not exist. The topology was corrected to use ../configs/first-network/... paths relative to the topology file's directory. The next deployment created all four containers and all three data-plane links successfully.
+
+Observed management addresses and states from containerlab inspect:
+
+| Node | Management IPv4 | Observed state |
+|---|---:|---|
+| customer-fiberlink | 172.31.251.2 | Running, healthy |
+| customer-novatel | 172.31.251.3 | Running, healthy |
+| fiberlink | 172.31.251.4 | Running |
+| novatel | 172.31.251.5 | Running |
+
+Containerlab reported these links created:
+- customer-novatel:eth1 ↔ novatel:eth1
+- novatel:eth2 ↔ fiberlink:eth2
+- fiberlink:eth1 ↔ customer-fiberlink:eth1
+
+The container startup and link creation are verified. BGP Established state, route installation, customer-to-customer forwarding and isolation are not yet verified.
+
 ## Isolation design
 
 - All data-plane links are Containerlab veth pairs inside the Orbis Ubuntu VM.
@@ -53,7 +77,7 @@ These controls are configuration, not proof. Verify customer IPv4/IPv6 public eg
 - FRR: quay.io/frrouting/frr:containerlab-10.7.1
 - Customer endpoints: wbitt/network-multitool:3.24.4
 
-Both tags are version-pinned. Record their immutable RepoDigests in docs/STATUS.md after pulling them.
+The user confirmed both images have been pulled. Their immutable RepoDigests still need to be recorded in docs/STATUS.md.
 
 ## Commands
 
@@ -68,16 +92,18 @@ bash scripts/destroy-first-network.sh
 
 ## Acceptance criteria
 
-1. All four containers are running.
-2. NovaTel's IPv4 and IPv6 BGP sessions to FiberLink are Established.
-3. Each ISP learns the other ISP's exact customer IPv4 and IPv6 prefixes.
-4. Customer A reaches Customer B over IPv4 and IPv6.
-5. Customer B reaches Customer A over IPv4 and IPv6.
-6. Traceroute shows the traffic crossing the two ISP routers.
-7. Neither ISP router has an IPv4 or IPv6 default route.
-8. Customer nodes cannot reach public IPv4 or IPv6 test destinations.
-9. No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network.
+| # | Acceptance criterion | Current state |
+|---:|---|---|
+| 1 | All four containers are running; customer endpoints become healthy | Passed on initial deployment |
+| 2 | NovaTel's IPv4 and IPv6 BGP sessions to FiberLink are Established | Pending |
+| 3 | Each ISP learns the other ISP's exact customer IPv4 and IPv6 prefixes | Pending |
+| 4 | Customer A reaches Customer B over IPv4 and IPv6 | Pending |
+| 5 | Customer B reaches Customer A over IPv4 and IPv6 | Pending |
+| 6 | Traceroute shows the two-ISP path | Pending |
+| 7 | Neither ISP router has an IPv4 or IPv6 default route | Pending runtime verification |
+| 8 | Customer nodes cannot reach public IPv4 or IPv6 test destinations | Pending |
+| 9 | No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network | Pending host-level verification |
 
 ## Expected next experiment
 
-Add an internal router to each ISP and move from directly connected customer prefixes to OSPFv2/OSPFv3 inside each AS. Then add Titan Transit and AtlasNet as upstream providers and test BGP preference/failover.
+After this experiment passes, add an internal router to each ISP and move from directly connected customer prefixes to OSPFv2/OSPFv3 inside each AS. Then add Titan Transit and AtlasNet as upstream providers and test BGP preference/failover.
