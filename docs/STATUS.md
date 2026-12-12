@@ -6,183 +6,99 @@ Last updated: 2026-12-12
 
 **M0 — Foundation and isolation: In progress**
 
-Current sub-step: **M0.4 — Establish the guest resource baseline and verify nested virtualization.**
+Current focus: **M0.6 — Install Docker Engine and Containerlab.**
 
-Ubuntu Server is installed and the permanent management network is operational. Windows-to-Ubuntu SSH over the internal Hyper-V switch has been tested successfully. Hyper-V Dynamic Memory is now confirmed enabled with the intended limits. The temporary Default Switch connection remains attached for package and image downloads.
+The Hyper-V VM, Ubuntu guest and permanent management SSH path are working. Hyper-V Dynamic Memory is configured and verified. The initial guest resource baseline has been captured. We are deliberately deferring deeper balloon-pressure testing and nested-KVM/CHR validation so they do not delay the FRRouting-based miniature Internet.
 
-## Host and VM configuration
+## Host and VM
 
 | Item | Confirmed state |
 |---|---|
-| Physical host | Main Windows 11 PC |
+| Host | Main Windows 11 PC |
 | Hypervisor | Hyper-V |
-| VM name | Orbis |
-| State | Running |
-| Generation | 2 |
-| vCPU | 12 |
-| Dynamic Memory | Enabled |
-| Startup RAM | 4 GiB (4,294,967,296 bytes) |
-| Minimum RAM | 2 GiB (2,147,483,648 bytes) |
-| Maximum RAM | 16 GiB (17,179,869,184 bytes) |
-| Memory buffer | 20% |
-| Memory priority | 50 |
-| Virtual disk | 200 GB dynamically expanding VHDX |
-| Disk path | E:\\Hyper-V\\Orbis\\Orbis.vhdx |
-| Guest OS | Ubuntu Server 24.04.5 LTS |
+| VM | Orbis, Generation 2, running |
+| CPU | 12 vCPU; AMD Ryzen 9 7900X exposed |
+| Dynamic Memory | Enabled; 2 GiB minimum, 4 GiB startup, 16 GiB maximum |
+| Memory buffer / priority | 20% / 50 |
+| Disk | 200 GB dynamically expanding VHDX on E: |
+| Guest | Ubuntu Server 24.04.5 LTS |
 | Kernel | Linux 6.8.0-155-generic |
-| Architecture | x86-64 |
-| CPU model exposed to guest | AMD Ryzen 9 7900X |
-| Nested virtualization | AMD-V/SVM flags exposed and /dev/kvm device node exists; actual KVM acceleration still unverified |
-| Secure Boot | Microsoft UEFI Certificate Authority template |
-| Automatic checkpoints | Disabled |
-| Automatic start | Disabled |
 
-Dynamic Memory configuration is confirmed from Get-VMMemory. This verifies Hyper-V's configured limits, not yet the guest balloon driver's live response under changing host memory pressure. Ballooning behavior remains an acceptance test.
+## Initial guest resource baseline
 
-The guest's /dev/kvm device node and exposed virtualization flags are encouraging, but do not alone prove that nested KVM acceleration works. A QEMU/KVM test remains outstanding.
+Captured while idle:
 
-## Network adapters and addressing
+| Resource | Observation |
+|---|---|
+| vCPU | 12 |
+| Guest-visible RAM | 1.8 GiB |
+| Used / free / available RAM | 506 MiB / 1.2 GiB / 1.3 GiB |
+| Swap | 2 GiB configured, 0 used |
+| Root filesystem | 195 GiB total; 4.8 GiB used; 181 GiB available |
+| Virtual disk | 200 GB |
+| Hyper-V balloon driver | hv_balloon loaded |
+| Hyper-V VMBus | hv_vmbus loaded |
+| KVM modules | kvm_amd and kvm loaded |
+| KVM device | /dev/kvm exists, root:kvm, mode 0660 |
 
-Guest interface mapping was confirmed by matching MAC addresses against Hyper-V:
+The guest initially reported about 3.8 GiB RAM and later reported 1.8 GiB. The latter is consistent with Hyper-V allocating near the configured 2 GiB minimum. The balloon driver is loaded, but no controlled host-pressure experiment has been run. This is intentionally deferred and is not a blocker for FRR containers.
 
-| Guest interface | MAC address | Hyper-V adapter | Switch | Current address |
-|---|---|---|---|---|
-| eth0 | 00:15:5d:01:02:0c | Provisioning-WAN | Default Switch | DHCP, currently 172.30.222.89/20 at last report |
-| eth1 | 00:15:5d:01:02:0d | Management | Orbis-MGMT (Internal) | Static 172.31.250.2/24 |
-| lo | — | — | — | 127.0.0.1/8, ::1/128 |
+AMD-V is exposed and KVM modules/device exist, but QEMU acceleration has not been tested. MikroTik CHR and other VM-based appliances are optional future work. The initial Internet will use FRRouting containers and does not require nested KVM.
 
-### Management network — passed
+## Network and SSH
 
-| Endpoint | Address | Result |
-|---|---|---|
-| Windows host vEthernet (Orbis-MGMT) | 172.31.250.1/24 | Preferred |
-| Ubuntu eth1 | 172.31.250.2/24 | UP |
-| Default gateway on eth1 | None | Confirmed |
-| DNS on eth1 | None configured | Confirmed from intended Netplan config |
+| Guest interface | Hyper-V adapter | Switch | Address |
+|---|---|---|---|
+| eth0 | Provisioning-WAN | Default Switch | DHCP; last observed 172.30.222.89/20 |
+| eth1 | Management | Orbis-MGMT (Internal) | 172.31.250.2/24 |
 
-Ubuntu routing table observed after configuration:
+- Windows host Orbis-MGMT: 172.31.250.1/24.
+- Ubuntu eth1 has no default gateway.
+- Ubuntu-to-Windows ping: 3/3 replies.
+- Windows TCP/22 and SSH login to 172.31.250.2 succeeded over Orbis-MGMT.
+- SSH MaxAuthTries is configured as 20 and verified with sshd -T.
+- Provisioning-WAN remains attached for package and image downloads.
 
-- Default route: 172.30.208.1 via eth0 (temporary provisioning connection).
-- Connected provisioning subnet: 172.30.208.0/20 via eth0.
-- Connected management subnet: 172.31.250.0/24 via eth1.
-- No default route is configured through eth1.
+## Confirmed
 
-Connectivity checks:
-
-- Ubuntu ping to 172.31.250.1: 3/3 replies, 0% packet loss.
-- Windows Test-NetConnection to 172.31.250.2 TCP/22: TcpTestSucceeded=True, using source 172.31.250.1 and interface vEthernet (Orbis-MGMT).
-- Windows SSH login to notmikee@172.31.250.2: successful.
-
-The management path is independent of the Default Switch adapter. The Default Switch remains attached for temporary Internet access; it has not yet been disconnected.
-
-## SSH
-
-- OpenSSH is installed and reachable over the permanent management path.
-- /etc/ssh/sshd_config.d/00-orbis.conf sets MaxAuthTries 20.
-- sshd -t passed, SSH was reloaded, and sshd -T returned maxauthtries 20.
-- Windows SSH login over Orbis-MGMT was successful.
-- Do not weaken unrelated SSH settings or enable root login as part of this change.
-
-## Confirmed vs unconfirmed
-
-### Done / passed
-
-- [x] ORBIS GitHub repository created: Nemeth-Tamas/ORBIS.
-- [x] Hyper-V Generation 2 VM created on the main Windows PC.
-- [x] VM configured with 12 virtual processors; guest sees 12.
-- [x] Hyper-V Dynamic Memory enabled and verified: 2 GiB minimum, 4 GiB startup, 16 GiB maximum, 20% buffer, priority 50.
-- [x] Dynamically expanding 200 GB VHDX created on E:.
-- [x] Ubuntu Server 24.04.5 LTS installed and booted.
-- [x] Guest hostname is orbis.
-- [x] Guest sees AMD-V/SVM virtualization flags.
-- [x] /dev/kvm character device node exists (device presence only; acceleration not yet tested).
-- [x] Temporary Default Switch interface has DHCP connectivity.
+- [x] Hyper-V Generation 2 VM on the main Windows PC.
+- [x] 12 vCPU.
+- [x] Dynamic Memory verified: 2/4/16 GiB, 20% buffer, priority 50.
+- [x] Dynamically expanding 200 GB VHDX on E:.
+- [x] Ubuntu Server 24.04.5 installed.
+- [x] Management network configured and Windows SSH tested successfully.
 - [x] SSH MaxAuthTries 20 configured and verified.
-- [x] Guest NICs matched to Hyper-V adapters by MAC.
-- [x] Windows host Orbis-MGMT interface configured as 172.31.250.1/24.
-- [x] Ubuntu eth1 configured as 172.31.250.2/24 using a separate Netplan drop-in.
-- [x] Ubuntu eth1 has no default gateway.
-- [x] Ubuntu-to-Windows management ping passed (3/3).
-- [x] Windows TCP/22 test to 172.31.250.2 passed over Orbis-MGMT.
-- [x] Windows SSH login to notmikee@172.31.250.2 succeeded.
-- [x] Management SSH path works while Provisioning-WAN remains attached.
+- [x] Initial CPU, RAM, swap and storage baseline recorded.
+- [x] hv_balloon, hv_vmbus, kvm_amd and kvm modules loaded; /dev/kvm exists.
 
-### Not yet verified
+## Outstanding / deferred
 
-- [ ] Dynamic Memory ballooning behavior under changing host/guest memory demand.
-- [ ] Guest has no forwarding between provisioning and management interfaces.
-- [ ] /dev/kvm is usable and QEMU/KVM acceleration actually works.
-- [ ] Guest resource baseline recorded under idle and controlled load.
 - [ ] Docker Engine installed.
-- [ ] Containerlab installed and version pinned.
-- [ ] Containerlab can deploy a minimal topology.
-- [ ] Provisioning-WAN disconnected after bootstrap.
-- [ ] IPv4 and IPv6 isolation acceptance tests passed.
+- [ ] Containerlab installed and pinned.
+- [ ] Minimal Containerlab topology deployed and tested.
+- [ ] Lab management network designed to prevent unintended egress.
+- [ ] No forwarding between provisioning and management interfaces.
+- [ ] IPv4 and IPv6 egress isolation tests passed.
+- [ ] Provisioning-WAN disconnected after package/image provisioning.
+- [ ] Controlled balloon-pressure test — deferred, not required for FRR containers.
+- [ ] QEMU/KVM acceleration test — deferred until a VM-based appliance is needed.
 
 ## Immediate next actions
 
-### 1. Capture the guest resource baseline
+1. Install Docker Engine from its official Ubuntu APT repository.
+2. Install pinned Containerlab v0.83.0.
+3. Verify Docker and Containerlab versions and run hello-world.
+4. Create the first two-router FRR topology in Git.
+5. Explicitly design and test the Containerlab management network before ordinary experiments; simulated nodes must not have accidental physical/public egress.
 
-Run in Ubuntu:
+Official installation references:
+- Docker: https://docs.docker.com/engine/install/ubuntu/
+- Containerlab: https://containerlab.dev/install/
 
-~~~bash
-printf '\n=== CPU ===\n'
-nproc
-lscpu | grep -E 'Model name|CPU\(s\)|Thread|Core|Socket|Virtualization'
+## Scope decision
 
-printf '\n=== MEMORY ===\n'
-free -h
-swapon --show
-grep -E 'MemTotal|MemAvailable|SwapTotal|SwapFree' /proc/meminfo
-
-printf '\n=== STORAGE ===\n'
-df -h /
-lsblk
-
-printf '\n=== KVM DEVICE ===\n'
-ls -l /dev/kvm
-stat /dev/kvm
-~~~
-
-Record these values as the initial idle baseline. Do not infer ballooning success from the configured Hyper-V values alone.
-
-### 2. Verify nested KVM acceleration
-
-- Inspect /dev/kvm ownership and permissions.
-- Install a minimal QEMU test package if required.
-- Run a small QEMU test explicitly using KVM acceleration.
-- Record the exact command and result.
-- If KVM is unavailable, continue with FRR/Linux-container milestones; do not let CHR block the project.
-
-### 3. Verify memory balloon behavior
-
-After the idle baseline, compare Hyper-V Get-VMMemory and guest memory observations under controlled guest memory demand. Avoid exhausting guest RAM or creating host-wide memory pressure. Record what can actually be observed; if ballooning cannot be reliably measured, mark it unverified rather than assuming success.
-
-### 4. Install the lab runtime
-
-- Apply Ubuntu security and package updates.
-- Install Docker Engine from its official repository.
-- Install and pin Containerlab.
-- Record exact versions and image references.
-- Deploy a minimal topology before adding ISP infrastructure.
-
-### 5. Prove isolation
-
-Before normal experiments:
-- Disconnect Provisioning-WAN only after required packages and images are available.
-- Confirm the management interface has no default route.
-- Confirm no forwarding between management and provisioning interfaces.
-- Verify simulated nodes cannot reach public IPv4 or IPv6 destinations.
-- Verify DNS does not silently fall back to public resolvers.
-- Confirm Windows-to-Orbis management SSH still works after Provisioning-WAN is disconnected.
-
-## Decisions still open
-
-- Confirm live Dynamic Memory balloon behavior.
-- Confirm actual nested KVM acceleration.
-- Confirm Docker/Containerlab versions before pinning them in project lock files.
-- Design and test Containerlab's management network so it cannot create unintended egress.
+Do not spend more time on infrastructure checks that do not block FRR. Nested KVM and MikroTik CHR are deferred to the later interoperability milestone. Deep Dynamic Memory balloon testing is optional; the configured limits and loaded balloon driver are recorded.
 
 ## Session handover
 
-**Next chat should start here:** Hyper-V Dynamic Memory is configured and verified (2/4/16 GiB, 20% buffer, priority 50), and M0.3 management networking/SSH has passed. Capture the Ubuntu idle resource baseline, then test actual nested KVM acceleration. Keep Provisioning-WAN attached until package/image provisioning is complete; do not begin the ISP topology until isolation has been tested.
+**Next action:** install Docker Engine and pinned Containerlab v0.83.0, then build the first two-FRR-router topology. Keep the scope on getting the miniature Internet running. Maintain the isolation boundary and prove no simulated egress before experiments.
