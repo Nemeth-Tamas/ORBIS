@@ -21,7 +21,9 @@ The default workflow is VS Code Remote SSH into the Orbis Ubuntu VM:
 5. The user runs the commands and shares the actual output.
 6. Only after validation are the changes committed and pushed.
 
-Do not directly create, edit, or commit repository files through GitHub or another remote mechanism unless the user explicitly asks for that action. If the user explicitly asks for a GitHub-side change, make only the requested change and report exactly which files were updated.
+The user may explicitly ask the assistant to make supporting-code and documentation changes directly on GitHub. In that case, use the GitHub connector, preserve the current branch, and report exactly which files changed.
+
+The user prefers to author/type the Containerlab topology YAML personally. Do not modify files under topology/ unless the user explicitly asks you to change them. Supporting scripts, tests and documentation may be edited directly on GitHub when explicitly requested.
 
 ## Change discipline
 
