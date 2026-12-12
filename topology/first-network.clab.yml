@@ -1,0 +1,53 @@
+name: orbis-firstnet
+
+# Out-of-band container management only.
+# No NAT and no Containerlab-installed external-access allow rules.
+mgmt:
+  network: orbis-firstnet-mgmt
+  ipv4-subnet: 172.31.251.0/24
+  external-access: false
+  driver-opts:
+    com.docker.network.bridge.enable_ip_masquerade: "false"
+
+topology:
+  nodes:
+    novatel:
+      kind: frr
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      startup-config: ../configs/first-network/novatel/frr.conf
+      enforce-startup-config: true
+      daemons:
+        - bgpd
+
+    fiberlink:
+      kind: frr
+      image: quay.io/frrouting/frr:containerlab-10.7.1
+      startup-config: ../configs/first-network/fiberlink/frr.conf
+      enforce-startup-config: true
+      daemons:
+        - bgpd
+
+    customer-novatel:
+      kind: linux
+      image: wbitt/network-multitool:3.24.4
+      exec:
+        - ip link set dev eth1 up
+        - ip address replace 198.18.16.10/24 dev eth1
+        - ip -6 address replace 2001:db8:101:1::10/64 dev eth1
+        - ip route replace default via 198.18.16.1 dev eth1
+        - ip -6 route replace default via 2001:db8:101:1::1 dev eth1
+
+    customer-fiberlink:
+      kind: linux
+      image: wbitt/network-multitool:3.24.4
+      exec:
+        - ip link set dev eth1 up
+        - ip address replace 198.18.32.10/24 dev eth1
+        - ip -6 address replace 2001:db8:102:1::10/64 dev eth1
+        - ip route replace default via 198.18.32.1 dev eth1
+        - ip -6 route replace default via 2001:db8:102:1::1 dev eth1
+
+  links:
+    - endpoints: ["customer-novatel:eth1", "novatel:eth1"]
+    - endpoints: ["novatel:eth2", "fiberlink:eth2"]
+    - endpoints: ["fiberlink:eth1", "customer-fiberlink:eth1"]
