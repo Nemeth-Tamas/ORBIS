@@ -1,0 +1,42 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+*_secret*
+
+# Packet captures and potentially sensitive traffic
+*.pcap
+*.pcapng
+captures/
+
+# Local runtime and generated output
+*.log
+*.tmp
+*.swp
+.cache/
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual machine and disk images
+*.vhd
+*.vhdx
+*.vmdk
+*.qcow2
+*.img
+*.iso
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
