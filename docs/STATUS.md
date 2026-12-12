@@ -6,7 +6,7 @@ Last updated: 2026-12-12
 
 **M0 — Foundation: Passed. M1 — First two-AS Internet: functional acceptance passed. M0.8 — Host/Hyper-V isolation: In progress.**
 
-Current focus: **Install and verify the persistent host-forwarding policy, then complete the Windows/Hyper-V and disconnected-WAN isolation gates.**
+Current focus: **Verify host-policy persistence across Docker restart and guest reboot, then complete host-local, Windows/Hyper-V and disconnected-WAN isolation gates.**
 
 The Hyper-V VM uses fixed 16 GiB memory. Ubuntu, management SSH, Docker Engine and Containerlab are operational. The four-node NovaTel/FiberLink topology is running. All four dual-stack eBGP sessions are Established, both remote customer prefixes are installed on each ISP, bidirectional customer pings pass over IPv4 and IPv6, and traceroutes show the expected two-AS path. The remaining work is host and Windows boundary isolation, not BGP functionality.
 
@@ -79,7 +79,9 @@ Docker's DOCKER-FORWARD chain accepted packets originating on the ORBIS manageme
 
 A forced IPv4 route was installed temporarily inside the NovaTel customer container for 1.1.1.1/32 via 172.31.251.1. Three ping packets failed to escape; the IPv4 DOCKER-USER DROP counter increased by 3 packets / 252 bytes. The temporary route was removed. The complete dual-stack customer acceptance suite still passed afterward.
 
-**Persistence state:** the manual rules are runtime-only. The repository now contains scripts/apply-host-isolation.sh, scripts/install-host-isolation.sh, scripts/test-host-isolation.sh and systemd/orbis-host-isolation.service. These committed files have not yet been pulled, installed or tested on Orbis. The deploy script now reapplies the policy after Containerlab creates the bridge.
+**Persistent policy installed and acceptance passed (2026-12-12):** the repository changes have been pulled to Orbis; scripts/install-host-isolation.sh installed and enabled orbis-host-isolation.service. The supplied systemd log shows the service starting after Docker and successfully installing IPv4 and IPv6 ORBIS forwarding rules for br-c6016bb43263. The expanded scripts/test-first-network.sh passed the full dual-stack routing/customer suite, verified both address-family rule sets and service enablement, then forced each customer to route 1.1.1.1/32 through 172.31.251.1. Both probes failed as intended and the IPv4 ORBIS DROP counter increased from 0 to 2 packets. The temporary routes were removed by the test. The deploy script also reapplies the policy after Containerlab creates the bridge.
+
+**Not yet proven:** policy persistence after an explicit Docker daemon restart or guest reboot; IPv6 forced-forwarding behavior (IPv6 forwarding is currently disabled); host-local INPUT exposure; Windows/Hyper-V routing; and the disconnected-Provisioning-WAN case.
 
 **Scope limitation:** DOCKER-USER filters routed FORWARD traffic. It does not filter same-bridge Layer-2 traffic or host-local INPUT/OUTPUT. Host INPUT/OUTPUT currently use ACCEPT policies. Windows/Hyper-V routing and the disconnected-Provisioning-WAN case have not been tested.
 
@@ -141,7 +143,7 @@ The first deployment attempt stopped before creating containers because the FRR 
 
 **Functional acceptance: Passed.** All four IPv4/IPv6 eBGP sessions were Established on the four summaries. Each ISP installed the other ISP's exact IPv4 and IPv6 customer prefix. Both customers passed three-packet bidirectional pings over both address families with 0% packet loss. Traceroutes showed the expected customer gateway → inter-AS peer → remote customer path. Both ISPs had no default route, and public IPv4/IPv6 egress tests through the ISP routers failed.
 
-**Host-forwarding test: partially verified.** The manually installed DOCKER-USER DROP rules blocked the forced IPv4 host-egress test and the drop counter increased. Persistent policy installation, host-local services, Windows/Hyper-V isolation and the disconnected-WAN test remain outstanding.
+**Host-forwarding acceptance: passed for the tested path.** The installed IPv4 and IPv6 DOCKER-USER rule sets were verified, and the systemd service is enabled. Forced IPv4 host-gateway probes from both customer containers failed; the IPv4 DROP counter increased from 0 to 2 packets. The entire dual-stack routing/customer acceptance suite passed in the same run. Docker-restart/guest-reboot persistence, IPv6 forced forwarding, host-local services, Windows/Hyper-V isolation and the disconnected-WAN test remain outstanding.
 
 ### Images
 
@@ -177,16 +179,16 @@ Immutable RepoDigests have not yet been captured in the project documentation.
 - [x] IPv4 and IPv6 traceroutes show the two-AS path.
 - [x] Neither ISP router has an IPv4 or IPv6 default route.
 - [x] Both customers fail public IPv4 and IPv6 egress tests through their ISP.
-- [x] Manual IPv4/IPv6 DOCKER-USER forwarding DROP rules installed.
-- [x] Forced IPv4 host-gateway bypass failed; DROP counter increased by 3 packets / 252 bytes.
-- [x] Temporary forced route removed; normal customer reachability remained functional.
+- [x] IPv4/IPv6 ORBIS-ISOLATION policy installed through the persistent systemd service.
+- [x] orbis-host-isolation.service enabled; startup log confirms the policy applied after Docker started.
+- [x] Expanded acceptance suite verified IPv4 and IPv6 DOCKER-USER jumps and both forwarding DROP directions.
+- [x] Forced IPv4 host-gateway bypass failed from both customers; DROP counter increased from 0 to 2 packets.
+- [x] Temporary forced routes removed; all dual-stack customer reachability tests still passed.
 
 ## Outstanding
 
-- [ ] Pull the latest repository changes on Orbis.
-- [ ] Install scripts/apply-host-isolation.sh and enable orbis-host-isolation.service using scripts/install-host-isolation.sh.
-- [ ] Run the updated scripts/test-first-network.sh; verify IPv4/IPv6 policy rules, systemd enablement and forced IPv4 bypass counters.
-- [ ] Verify the policy survives Docker restart and guest reboot.
+- [ ] Verify the policy survives an explicit Docker daemon restart and guest reboot.
+- [ ] Perform an IPv6 forced-forwarding test if/when guest IPv6 forwarding is enabled for a controlled test.
 - [ ] Inspect host-local services and decide whether container-to-host INPUT should be restricted.
 - [ ] Inspect Windows Hyper-V host routing, forwarding and Internet Connection Sharing settings.
 - [ ] Disconnect Provisioning-WAN while retaining SSH over Orbis-MGMT; repeat functional and egress tests.
@@ -200,16 +202,14 @@ Immutable RepoDigests have not yet been captured in the project documentation.
 
 ## Next actions
 
-1. Pull the latest master on Orbis.
-2. Run bash scripts/install-host-isolation.sh.
-3. Run bash scripts/test-first-network.sh and inspect the IPv4 DROP counter result.
-4. Verify persistence across a Docker restart and guest reboot.
-5. Audit host-local INPUT services and Windows/Hyper-V routing/ICS.
-6. Disconnect Provisioning-WAN and repeat the tests over the management SSH connection.
-7. Capture image RepoDigests.
+1. Verify the policy survives an explicit Docker daemon restart and guest reboot.
+2. Inventory host-local services listening on the Docker bridge address and decide whether container-to-host INPUT should be restricted.
+3. Inspect Windows Hyper-V host routing, forwarding and Internet Connection Sharing settings.
+4. Disconnect Provisioning-WAN while retaining SSH over Orbis-MGMT; repeat functional and egress tests.
+5. Capture image RepoDigests.
 
 ## Session handover
 
-**Current state:** ORBIS runs on the main Windows PC in a Hyper-V VM with fixed 16 GiB RAM and 12 vCPU. Docker 29.10.2 and Containerlab 0.83.0 work without sudo. NovaTel AS65101 and FiberLink AS65102 are exchanging IPv4 and IPv6 routes; bidirectional customer connectivity and traceroutes pass. A manual host-forwarding DROP policy blocked the tested IPv4 bypass path.
+**Current state:** ORBIS runs on the main Windows PC in a Hyper-V VM with fixed 16 GiB RAM and 12 vCPU. Docker 29.10.2 and Containerlab 0.83.0 work without sudo. NovaTel AS65101 and FiberLink AS65102 pass dual-stack BGP, route exchange, customer reachability and path-trace checks. The persistent IPv4/IPv6 host-forwarding policy is installed and enabled; the expanded acceptance suite passed, including forced IPv4 host-egress probes from both customers (DROP counter 0 → 2).
 
-**Next action:** pull the repository, install the persistent host-isolation service, and run the expanded acceptance suite. Do not mark full isolation complete until host-local services, Windows/Hyper-V and disconnected-WAN checks pass. The user prefers to edit topology YAML personally; supporting scripts and documentation may be edited directly on GitHub when requested.
+**Next action:** verify policy persistence after Docker restart and guest reboot, then audit host-local INPUT, Windows/Hyper-V and disconnected-WAN behavior. Do not mark full isolation complete until those gates pass. The user prefers to edit topology YAML personally; supporting scripts and documentation may be edited directly on GitHub when requested.
