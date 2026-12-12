@@ -10,6 +10,19 @@ These instructions apply to human contributors and AI-assisted development sessi
 4. Treat the repository as the durable source of truth. Chat history is supplementary, not authoritative.
 5. Distinguish clearly between proposed, configured, running, tested and verified.
 
+## Interactive development workflow
+
+The default workflow is VS Code Remote SSH into the Orbis Ubuntu VM:
+
+1. The assistant explains the intended change and identifies the exact repository path.
+2. The assistant provides the complete file contents, or a precise patch when a full replacement would be unnecessarily large.
+3. The user applies the change in VS Code.
+4. The assistant provides explicit terminal commands for validation and execution.
+5. The user runs the commands and shares the actual output.
+6. Only after validation are the changes committed and pushed.
+
+Do not directly create, edit, or commit repository files through GitHub or another remote mechanism unless the user explicitly asks for that action. If the user explicitly asks for a GitHub-side change, make only the requested change and report exactly which files were updated.
+
 ## Change discipline
 
 - Prefer small, independently testable changes.
