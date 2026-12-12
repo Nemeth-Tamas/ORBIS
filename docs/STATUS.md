@@ -4,11 +4,11 @@ Last updated: 2026-12-12
 
 ## Current milestone
 
-**M0 — Foundation: Passed. M1 — First two-AS Internet: In progress.**
+**M0 — Foundation: Passed. M1 — First two-AS Internet: functional acceptance passed. M0.8 — Host/Hyper-V isolation: In progress.**
 
-Current focus: **M1.1 — Validate the deployed NovaTel/FiberLink dual-stack eBGP topology.**
+Current focus: **Install and verify the persistent host-forwarding policy, then complete the Windows/Hyper-V and disconnected-WAN isolation gates.**
 
-The Hyper-V VM now uses fixed 16 GiB memory. The Ubuntu guest, management SSH path, Docker Engine and Containerlab are operational. The first four-node Containerlab topology has been deployed successfully. Both customer containers are healthy and both FRR router containers are running. BGP sessions, route exchange, customer-to-customer forwarding and isolation have not yet been verified.
+The Hyper-V VM uses fixed 16 GiB memory. Ubuntu, management SSH, Docker Engine and Containerlab are operational. The four-node NovaTel/FiberLink topology is running. All four dual-stack eBGP sessions are Established, both remote customer prefixes are installed on each ISP, bidirectional customer pings pass over IPv4 and IPv6, and traceroutes show the expected two-AS path. The remaining work is host and Windows boundary isolation, not BGP functionality.
 
 ## Host and VM
 
@@ -59,6 +59,30 @@ AMD-V is exposed and KVM modules/device exist, but QEMU acceleration has not bee
 - SSH MaxAuthTries is configured as 20 and verified with sshd -T.
 - Provisioning-WAN remains attached temporarily for package and image downloads.
 
+## Host forwarding firewall and isolation
+
+Observed host state on 2026-12-12:
+
+| Setting | Observation |
+|---|---|
+| IPv4 forwarding | enabled (net.ipv4.ip_forward=1) |
+| IPv6 forwarding | disabled (net.ipv6.conf.all.forwarding=0) |
+| IPv4 FORWARD policy | DROP |
+| IPv4 DOCKER-USER before manual hardening | empty |
+| IPv6 DOCKER-USER before manual hardening | empty |
+| Docker management network | Internal=false |
+| Docker bridge masquerading | disabled for ORBIS management bridge |
+| Docker IPv4 gateway mode | nat-unprotected |
+| Host INPUT / OUTPUT policies | ACCEPT / ACCEPT |
+
+Docker's DOCKER-FORWARD chain accepted packets originating on the ORBIS management bridge despite the general IPv4 FORWARD DROP policy. The user manually inserted IPv4 and IPv6 DOCKER-USER rules to drop forwarded traffic both from and into the management bridge.
+
+A forced IPv4 route was installed temporarily inside the NovaTel customer container for 1.1.1.1/32 via 172.31.251.1. Three ping packets failed to escape; the IPv4 DOCKER-USER DROP counter increased by 3 packets / 252 bytes. The temporary route was removed. The complete dual-stack customer acceptance suite still passed afterward.
+
+**Persistence state:** the manual rules are runtime-only. The repository now contains scripts/apply-host-isolation.sh, scripts/install-host-isolation.sh, scripts/test-host-isolation.sh and systemd/orbis-host-isolation.service. These committed files have not yet been pulled, installed or tested on Orbis. The deploy script now reapplies the policy after Containerlab creates the bridge.
+
+**Scope limitation:** DOCKER-USER filters routed FORWARD traffic. It does not filter same-bridge Layer-2 traffic or host-local INPUT/OUTPUT. Host INPUT/OUTPUT currently use ACCEPT policies. Windows/Hyper-V routing and the disconnected-Provisioning-WAN case have not been tested.
+
 ## Installed software and access
 
 | Component | Installed version | Verification |
@@ -76,7 +100,7 @@ AMD-V is exposed and KVM modules/device exist, but QEMU acceleration has not bee
 
 The package message “No VM guests are running outdated hypervisor (qemu) binaries on this host” is a package-maintenance status message, not a nested-KVM acceleration test.
 
-## First topology — successfully deployed; routing validation pending
+## First topology — functional acceptance passed; host isolation gate in progress
 
 Topology: **NovaTel (AS65101) — dual-stack eBGP — FiberLink (AS65102)**, with one synthetic customer LAN behind each ISP.
 
@@ -115,7 +139,9 @@ The first deployment attempt stopped before creating containers because the FRR 
 - Data-plane links are Containerlab veth pairs inside Orbis; no physical Hyper-V switch is involved.
 - Containerlab management bridge is configured with IP masquerading disabled and external access disabled.
 
-**Important:** Container startup is confirmed; BGP Established state, route installation, bidirectional customer connectivity, public egress failure and host-level isolation are not yet confirmed.
+**Functional acceptance: Passed.** All four IPv4/IPv6 eBGP sessions were Established on the four summaries. Each ISP installed the other ISP's exact IPv4 and IPv6 customer prefix. Both customers passed three-packet bidirectional pings over both address families with 0% packet loss. Traceroutes showed the expected customer gateway → inter-AS peer → remote customer path. Both ISPs had no default route, and public IPv4/IPv6 egress tests through the ISP routers failed.
+
+**Host-forwarding test: partially verified.** The manually installed DOCKER-USER DROP rules blocked the forced IPv4 host-egress test and the drop counter increased. Persistent policy installation, host-local services, Windows/Hyper-V isolation and the disconnected-WAN test remain outstanding.
 
 ### Images
 
@@ -144,19 +170,27 @@ Immutable RepoDigests have not yet been captured in the project documentation.
 - [x] notmikee non-root Docker and Containerlab access verified.
 - [x] FRR and customer endpoint images pulled.
 - [x] First topology deployed: four containers running, both customer endpoints healthy, three data-plane links created.
+- [x] All four dual-stack eBGP sessions Established.
+- [x] Both ISPs installed the remote IPv4 and IPv6 customer prefixes.
+- [x] Bidirectional IPv4 customer connectivity; all recorded pings 3/3, 0% loss.
+- [x] Bidirectional IPv6 customer connectivity; all recorded pings 3/3, 0% loss.
+- [x] IPv4 and IPv6 traceroutes show the two-AS path.
+- [x] Neither ISP router has an IPv4 or IPv6 default route.
+- [x] Both customers fail public IPv4 and IPv6 egress tests through their ISP.
+- [x] Manual IPv4/IPv6 DOCKER-USER forwarding DROP rules installed.
+- [x] Forced IPv4 host-gateway bypass failed; DROP counter increased by 3 packets / 252 bytes.
+- [x] Temporary forced route removed; normal customer reachability remained functional.
 
 ## Outstanding
 
+- [ ] Pull the latest repository changes on Orbis.
+- [ ] Install scripts/apply-host-isolation.sh and enable orbis-host-isolation.service using scripts/install-host-isolation.sh.
+- [ ] Run the updated scripts/test-first-network.sh; verify IPv4/IPv6 policy rules, systemd enablement and forced IPv4 bypass counters.
+- [ ] Verify the policy survives Docker restart and guest reboot.
+- [ ] Inspect host-local services and decide whether container-to-host INPUT should be restricted.
+- [ ] Inspect Windows Hyper-V host routing, forwarding and Internet Connection Sharing settings.
+- [ ] Disconnect Provisioning-WAN while retaining SSH over Orbis-MGMT; repeat functional and egress tests.
 - [ ] Capture immutable RepoDigests for both pulled images.
-- [ ] Inspect IPv4 and IPv6 BGP summaries on both routers; verify both sessions are Established.
-- [ ] Verify each ISP has learned and installed the other ISP's exact IPv4 and IPv6 customer prefixes.
-- [ ] Verify bidirectional IPv4 customer connectivity.
-- [ ] Verify bidirectional IPv6 customer connectivity.
-- [ ] Verify IPv4 and IPv6 traceroutes cross the two ISP routers.
-- [ ] Verify neither ISP router has an IPv4 or IPv6 default route.
-- [ ] Verify neither customer can reach public IPv4 or IPv6 test destinations.
-- [ ] Audit Ubuntu host forwarding and Docker firewall rules; prove no forwarding between Provisioning-WAN, Orbis-MGMT and the lab.
-- [ ] Disconnect Provisioning-WAN after required images/packages are available and repeat isolation tests.
 
 ## Deferred by design
 
@@ -166,15 +200,16 @@ Immutable RepoDigests have not yet been captured in the project documentation.
 
 ## Next actions
 
-1. Inspect both IPv4 and IPv6 BGP summaries on NovaTel and FiberLink.
-2. Inspect the IPv4 and IPv6 routing tables for the remote customer prefixes.
-3. Test bidirectional customer ping and traceroute over both address families.
-4. Run the committed acceptance script after confirming its output matches the live topology.
-5. Capture both image RepoDigests.
-6. Complete host-level forwarding/firewall and disconnected-WAN isolation tests before declaring M0/M1 isolation acceptance passed.
+1. Pull the latest master on Orbis.
+2. Run bash scripts/install-host-isolation.sh.
+3. Run bash scripts/test-first-network.sh and inspect the IPv4 DROP counter result.
+4. Verify persistence across a Docker restart and guest reboot.
+5. Audit host-local INPUT services and Windows/Hyper-V routing/ICS.
+6. Disconnect Provisioning-WAN and repeat the tests over the management SSH connection.
+7. Capture image RepoDigests.
 
 ## Session handover
 
-**Current state:** ORBIS runs on the main Windows PC in a Hyper-V VM with fixed 16 GiB RAM and 12 vCPU. Docker 29.10.2 and Containerlab 0.83.0 work without sudo. The first NovaTel/FiberLink topology is deployed; four containers are running and both customer containers are healthy.
+**Current state:** ORBIS runs on the main Windows PC in a Hyper-V VM with fixed 16 GiB RAM and 12 vCPU. Docker 29.10.2 and Containerlab 0.83.0 work without sudo. NovaTel AS65101 and FiberLink AS65102 are exchanging IPv4 and IPv6 routes; bidirectional customer connectivity and traceroutes pass. A manual host-forwarding DROP policy blocked the tested IPv4 bypass path.
 
-**Next action:** inspect IPv4 and IPv6 BGP summaries on both FRR routers. Do not claim BGP or customer connectivity is working until those checks pass. Isolation is also still unverified. Default development workflow is VS Code Remote SSH: provide exact file paths and code in chat for the user to apply, unless the user explicitly requests direct GitHub edits.
+**Next action:** pull the repository, install the persistent host-isolation service, and run the expanded acceptance suite. Do not mark full isolation complete until host-local services, Windows/Hyper-V and disconnected-WAN checks pass. The user prefers to edit topology YAML personally; supporting scripts and documentation may be edited directly on GitHub when requested.
