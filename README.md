@@ -65,9 +65,16 @@ NovaTel AS65101  ========  FiberLink AS65102
              IPv4 + IPv6
 ~~~
 
-The first deployment has succeeded: both FRR routers and both customer containers are running, and Containerlab reports both customer endpoints healthy. BGP session state, route exchange and end-to-end customer connectivity have **not yet been verified**; those are the next acceptance checks.
+The first deployment has passed its functional acceptance checks:
 
-Each ISP is configured to advertise only its own synthetic customer prefix using explicit inbound/outbound policy. The management bridge is configured with IP masquerading disabled and external access disabled. This is not considered verified isolation until egress and host-forwarding tests pass.
+- All four IPv4/IPv6 eBGP sessions are Established.
+- Each ISP has installed the other ISP's IPv4 and IPv6 customer prefixes.
+- Both customers can reach each other over IPv4 and IPv6, with 0% packet loss in the recorded three-packet tests.
+- IPv4 and IPv6 traceroutes show the customer gateway, inter-AS link and remote customer.
+- Neither ISP has a default route.
+- Neither customer can reach the public IPv4/IPv6 test addresses through its ISP.
+
+Host forwarding isolation is the remaining security gate. A manually installed IPv4/IPv6 DOCKER-USER policy blocked a forced IPv4 attempt to use the Ubuntu host as an Internet gateway; the IPv4 DROP counter increased by 3 packets / 252 bytes. Persistent scripts and a systemd unit are now in the repository but have not yet been installed and tested on the guest.
 
 ## Intended simulated Internet
 
@@ -91,16 +98,18 @@ All simulated addressing is lab-only. See the addressing plan in docs/addressing
 - docs/addressing-plan.md — private ASNs and synthetic address allocations.
 - docs/roadmap.md — milestones and acceptance criteria.
 - docs/experiments/001-two-as-ebgp.md — first topology and acceptance tests.
-- topology/first-network.clab.yml — Containerlab topology.
+- docs/security/host-isolation.md — host forwarding policy, evidence and remaining security gates.
+- topology/first-network.clab.yml — Containerlab topology (maintained by the user).
 - configs/first-network — FRR startup configurations.
-- scripts — image pull, deploy, test and destroy scripts.
+- scripts — image pull, deploy, test, host isolation and destroy scripts.
+- systemd/orbis-host-isolation.service — boot-time host forwarding policy.
 - AGENTS.md — contributor and AI-assisted session instructions.
 
 ## Working agreement
 
 **The repository is the durable project memory.** At the start of a new chat or work session, read README.md, docs/STATUS.md and the relevant design documents.
 
-The default development workflow is VS Code Remote SSH: the assistant provides the exact path and complete code or patch in chat; the user applies it in VS Code, runs the supplied commands and shares the output. Direct GitHub-side edits are made only when explicitly requested.
+The default development workflow is VS Code Remote SSH. The user prefers to author/type topology YAML personally; the assistant should not modify topology/ unless explicitly asked. When the user explicitly asks for GitHub-side work, the assistant may edit supporting scripts, tests and documentation directly on the repository.
 
 After each meaningful change:
 1. Update docs/STATUS.md with what actually happened.
@@ -113,6 +122,6 @@ Never commit credentials, private keys, production configurations containing sec
 
 ## Current phase
 
-**M0 — Foundation: passed. M1 — First two-AS Internet: deployed; routing and data-plane validation in progress.**
+**M0 — Foundation: passed; M0.8 host/Hyper-V isolation: in progress. M1 — First two-AS Internet: functional acceptance passed; final isolation gate pending.**
 
-Next: inspect IPv4 and IPv6 BGP state on both routers, verify the learned customer prefixes, then test bidirectional customer connectivity. Nested KVM is deferred because FRR runs directly in containers.
+Next: install the committed host-isolation service, run the expanded acceptance suite, then inspect host-local and Windows/Hyper-V boundaries before disconnecting Provisioning-WAN and repeating the tests. Nested KVM is deferred because FRR runs directly in containers.
