@@ -74,7 +74,9 @@ The first deployment has passed its functional acceptance checks:
 - Neither ISP has a default route.
 - Neither customer can reach the public IPv4/IPv6 test addresses through its ISP.
 
-Host forwarding isolation is the remaining security gate. A manually installed IPv4/IPv6 DOCKER-USER policy blocked a forced IPv4 attempt to use the Ubuntu host as an Internet gateway; the IPv4 DROP counter increased by 3 packets / 252 bytes. Persistent scripts and a systemd unit are now in the repository but have not yet been installed and tested on the guest.
+The persistent host-forwarding policy is now installed and enabled on Orbis. The expanded acceptance suite passed: IPv4 and IPv6 DOCKER-USER rules were verified, both customer containers failed forced IPv4 attempts to use the Ubuntu host as an Internet gateway, and the IPv4 DROP counter increased from 0 to 2 packets. The complete dual-stack BGP/customer suite also passed. IPv6 forwarding rules are present, but a forced IPv6 forwarding test has not been run because guest IPv6 forwarding is disabled.
+
+Full isolation is not yet declared: Docker-restart/guest-reboot persistence, host-local INPUT services, Windows/Hyper-V routing, and the disconnected-Provisioning-WAN test remain open.
 
 ## Intended simulated Internet
 
@@ -122,6 +124,6 @@ Never commit credentials, private keys, production configurations containing sec
 
 ## Current phase
 
-**M0 — Foundation: passed; M0.8 host/Hyper-V isolation: in progress. M1 — First two-AS Internet: functional acceptance passed; final isolation gate pending.**
+**M0 — Foundation: passed; M0.8 host/Hyper-V isolation: in progress. M1 — First two-AS Internet: functional and host-forwarding acceptance passed; final isolation gates pending.**
 
-Next: install the committed host-isolation service, run the expanded acceptance suite, then inspect host-local and Windows/Hyper-V boundaries before disconnecting Provisioning-WAN and repeating the tests. Nested KVM is deferred because FRR runs directly in containers.
+Next: verify policy persistence after Docker restart and guest reboot, inspect host-local and Windows/Hyper-V boundaries, then disconnect Provisioning-WAN and repeat the tests. Nested KVM is deferred because FRR runs directly in containers.
