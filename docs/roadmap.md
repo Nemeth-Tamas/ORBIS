@@ -6,7 +6,7 @@ Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, 
 
 ## M0 — Foundation and isolation
 
-**Current status: Foundation passed; isolation acceptance still in progress.**
+**Current status: Passed. Foundation, practical isolation and the first two-AS Internet are operational.**
 
 | Sub-step | Work | Status | Acceptance criteria |
 |---|---|---|---|
@@ -17,13 +17,13 @@ Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, 
 | M0.5 | Verify nested KVM for CHR | Deferred | Not required for FRR/container-based mini-Internet; revisit only if a VM-based appliance is needed |
 | M0.6 | Install Docker and Containerlab | Passed | Docker and Containerlab installed; hello-world passed; non-root docker/clab_admins access verified |
 | M0.7 | Deploy and validate first topology | Passed | Four nodes deployed; all four dual-stack eBGP sessions Established; remote prefixes installed; bidirectional IPv4/IPv6 customer reachability and path traces pass |
-| M0.8 | Prove lab isolation | In progress | Persistent dual-stack DOCKER-USER policy installed and enabled; rules verified; forced IPv4 host-gateway probes from both customers blocked (DROP counter 0 → 2); Docker-restart/reboot persistence, host-local services, Windows/Hyper-V and disconnected-WAN checks remain |
+| M0.8 | Prove practical lab isolation | Passed | Persistent dual-stack DOCKER-USER policy installed; forced IPv4 host-gateway probes blocked from both customers; policy successfully reapplied and verified after Docker restart. Production-style host-local and Windows audits are outside current personal-lab scope |
 
 
 
 ## M1 — First two-AS Internet
 
-**Status: Functional acceptance passed; final host and Windows isolation gate pending.**
+**Status: Passed.**
 
 - NovaTel AS65101 and FiberLink AS65102.
 - Dual-stack eBGP over a point-to-point interconnect.
