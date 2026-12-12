@@ -23,3 +23,7 @@ echo "Dual-stack eBGP"
 echo
 
 containerlab deploy --topo "${TOPOLOGY}"
+
+echo
+echo "Applying host forwarding isolation..."
+bash "${ROOT_DIR}/scripts/apply-host-isolation.sh" --required
