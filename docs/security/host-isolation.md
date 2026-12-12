@@ -1,6 +1,6 @@
 # ORBIS host isolation
 
-**Status: forwarding policy implemented in Git; installation and full boundary acceptance pending.**
+**Status: persistent forwarding policy installed; host-forwarding acceptance passed; full boundary acceptance pending.**
 
 ## Purpose
 
@@ -113,23 +113,23 @@ On 2026-12-12:
 - IPv4 FORWARD default policy was DROP, but Docker's own DOCKER-FORWARD chain accepted traffic originating on the management bridge.
 - IPv4 and IPv6 DOCKER-USER were initially empty.
 - The management bridge had no IP masquerading rule, but the Docker network was Internal=false and used nat-unprotected gateway mode.
-- Temporary IPv4 and IPv6 DROP rules were manually inserted into DOCKER-USER.
-- The functional dual-stack BGP/customer acceptance suite continued to pass.
-- A forced IPv4 route from the NovaTel customer via 172.31.251.1 to 1.1.1.1 failed. The IPv4 DROP counter increased by 3 packets / 252 bytes.
+- The initial manual IPv4/IPv6 DROP rules blocked a forced IPv4 route from the NovaTel customer via 172.31.251.1 to 1.1.1.1; the IPv4 DROP counter increased by 3 packets / 252 bytes.
+- The persistent policy was installed on Orbis using scripts/install-host-isolation.sh. The systemd service is enabled.
+- The supplied systemd log shows the service starting and successfully installing IPv4 and IPv6 ORBIS forwarding rules for br-c6016bb43263.
+- The expanded scripts/test-first-network.sh run passed the complete dual-stack BGP/customer suite.
+- The host-isolation test verified IPv4 and IPv6 DOCKER-USER jumps and both DROP directions, confirmed systemd enablement, and forced both customer containers to route 1.1.1.1/32 via 172.31.251.1. Both probes failed and the IPv4 DROP counter increased from 0 to 2 packets. Temporary routes were removed.
 
-This proves that the tested IPv4 forwarding path was blocked while the provisioning WAN was attached. It does not prove Windows-side isolation, host-local INPUT isolation, or behavior after disconnecting the provisioning adapter.
+The tested IPv4 forwarding path was blocked while Provisioning-WAN was attached, and the persistent policy was installed and active during the acceptance run. This does not yet prove survival across a Docker restart or guest reboot, IPv6 forced-forwarding behavior, Windows-side isolation, host-local INPUT isolation, or behavior after disconnecting the provisioning adapter.
 
 ## Remaining isolation gates
 
 Do not mark M0 isolation complete until all of these are checked:
 
-1. Install the committed script and systemd service on Orbis.
-2. Run the updated acceptance script and confirm the IPv4/IPv6 rules and forced IPv4 bypass test pass.
-3. Inspect host-local services listening on the Docker bridge address and decide whether container-to-host INPUT should be restricted.
-4. Inspect Windows Hyper-V host routing/forwarding/ICS settings; confirm the internal management switch is not bridged or routed to physical networks.
-5. Disconnect the Hyper-V Provisioning-WAN adapter while retaining SSH over Orbis-MGMT.
-6. Repeat customer connectivity and public-egress tests with the provisioning adapter disconnected.
-7. Recheck firewall rules after a Docker daemon restart and a guest reboot.
+1. Verify the policy survives an explicit Docker daemon restart and guest reboot.
+2. Inspect host-local services listening on the Docker bridge address and decide whether container-to-host INPUT should be restricted.
+3. Inspect Windows Hyper-V host routing/forwarding/ICS settings; confirm the internal management switch is not bridged or routed to physical networks.
+4. Disconnect the Hyper-V Provisioning-WAN adapter while retaining SSH over Orbis-MGMT.
+5. Repeat customer connectivity and public-egress tests with the provisioning adapter disconnected.
 
 ## Important limitations
 
