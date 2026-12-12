@@ -1,0 +1,13 @@
+[Unit]
+Description=ORBIS Docker management bridge forwarding isolation
+Wants=docker.service
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/sbin/orbis-apply-host-isolation
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
