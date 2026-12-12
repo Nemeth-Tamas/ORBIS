@@ -120,7 +120,7 @@ assert_no_public_egress "${CUSTOMER_NOVATEL}" "NovaTel customer"
 assert_no_public_egress "${CUSTOMER_FIBERLINK}" "FiberLink customer"
 
 echo
-echo "All first-network functional checks passed."
+echo "All first-network routing and customer-data-plane checks passed."
 echo "Customer routing checks passed; running host forwarding isolation checks."
 
 bash "$(dirname -- "${BASH_SOURCE[0]}")/test-host-isolation.sh"
