@@ -28,7 +28,7 @@ assert_bgp_established() {
     printf '%s\n' "${output}" >&2
     exit 1
   fi
-  echo "PASS: ${family} BGP session to ${peer} is Established."
+  echo "PASS: ${family} BGP session from ${node} to ${peer} is Established."
 }
 
 assert_no_router_default() {
@@ -45,14 +45,38 @@ assert_no_router_default() {
   echo "PASS: ${node} has no IPv4 or IPv6 default route."
 }
 
+assert_no_public_egress() {
+  local node="$1"
+  local label="$2"
+
+  if docker exec "${node}" ping -4 -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
+    echo "FAIL: ${label} can reach public IPv4 1.1.1.1." >&2
+    exit 1
+  else
+    echo "PASS: ${label} cannot reach public IPv4 1.1.1.1."
+  fi
+
+  if docker exec "${node}" ping -6 -c 1 -W 2 2606:4700:4700::1111 >/dev/null 2>&1; then
+    echo "FAIL: ${label} can reach public IPv6 2606:4700:4700::1111." >&2
+    exit 1
+  else
+    echo "PASS: ${label} cannot reach public IPv6 2606:4700:4700::1111."
+  fi
+}
+
 for node in "${NOVATEL}" "${FIBERLINK}" "${CUSTOMER_NOVATEL}" "${CUSTOMER_FIBERLINK}"; do
   require_running "${node}"
 done
 
 echo
-echo "=== BGP session checks ==="
+echo "=== Dual-stack BGP session checks ==="
 assert_bgp_established "${NOVATEL}" "10.0.12.1" "ipv4"
 assert_bgp_established "${NOVATEL}" "2001:db8:12::1" "ipv6"
+assert_bgp_established "${FIBERLINK}" "10.0.12.0" "ipv4"
+assert_bgp_established "${FIBERLINK}" "2001:db8:12::" "ipv6"
+
+echo
+echo "=== Router default-route checks ==="
 assert_no_router_default "${NOVATEL}"
 assert_no_router_default "${FIBERLINK}"
 
@@ -77,19 +101,8 @@ docker exec "${CUSTOMER_NOVATEL}" traceroute -6 -n -m 5 -w 1 -q 1 2001:db8:102:1
 
 echo
 echo "=== No accidental public egress from customer nodes ==="
-if docker exec "${CUSTOMER_NOVATEL}" ping -4 -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
-  echo "FAIL: NovaTel customer can reach public IPv4 1.1.1.1." >&2
-  exit 1
-else
-  echo "PASS: NovaTel customer cannot reach public IPv4 1.1.1.1."
-fi
-
-if docker exec "${CUSTOMER_NOVATEL}" ping -6 -c 1 -W 2 2606:4700:4700::1111 >/dev/null 2>&1; then
-  echo "FAIL: NovaTel customer can reach public IPv6 2606:4700:4700::1111." >&2
-  exit 1
-else
-  echo "PASS: NovaTel customer cannot reach public IPv6 2606:4700:4700::1111."
-fi
+assert_no_public_egress "${CUSTOMER_NOVATEL}" "NovaTel customer"
+assert_no_public_egress "${CUSTOMER_FIBERLINK}" "FiberLink customer"
 
 echo
 echo "All first-network functional checks passed."
