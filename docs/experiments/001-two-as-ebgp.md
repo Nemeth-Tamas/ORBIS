@@ -1,6 +1,6 @@
 # Experiment 001 — First two-AS Internet
 
-**State: Functional acceptance passed; host and Windows isolation gates in progress.**
+**State: Functional and host-forwarding acceptance passed; Windows and remaining isolation gates in progress.**
 
 ## Objective
 
@@ -70,9 +70,11 @@ The container startup and link creation are verified. All four IPv4/IPv6 eBGP se
 - The FRR containerlab image removes its management-interface default routes.
 - Customer nodes use their ISP as the default gateway; the ISP routers have no default route.
 
-The Ubuntu host has IPv4 forwarding enabled for Docker, while IPv6 forwarding is disabled. Docker's FORWARD chain accepted traffic originating on the management bridge, so a separate DOCKER-USER policy is required. The user manually added IPv4 and IPv6 DROP rules in both forwarding directions. A forced route from the NovaTel customer via the Docker bridge gateway 172.31.251.1 to 1.1.1.1 failed, and the IPv4 DROP counter increased by 3 packets / 252 bytes. The temporary route was removed and normal customer connectivity still passed.
+The Ubuntu host has IPv4 forwarding enabled for Docker, while IPv6 forwarding is disabled. Docker's FORWARD chain accepted traffic originating on the management bridge, so a separate DOCKER-USER policy is required. The initial manual IPv4/IPv6 DROP rules blocked a forced route from the NovaTel customer via 172.31.251.1 to 1.1.1.1; the IPv4 DROP counter increased by 3 packets / 252 bytes.
 
-Persistent implementation is now committed in scripts/apply-host-isolation.sh and systemd/orbis-host-isolation.service. The installer and expanded test are also committed, but have not yet been run on Orbis. Windows/Hyper-V, host-local INPUT and disconnected-WAN checks remain open.
+The persistent implementation has now been installed on Orbis through scripts/install-host-isolation.sh. The systemd service is enabled, and its startup log confirms successful installation of the IPv4 and IPv6 rules. The expanded scripts/test-first-network.sh run passed the complete dual-stack BGP/customer suite, verified both address-family rule sets and systemd enablement, and forced both customers to route 1.1.1.1/32 via 172.31.251.1. Both probes failed as intended; the IPv4 DROP counter increased from 0 to 2 packets. The temporary routes were removed.
+
+Host-forwarding acceptance for this tested IPv4 path is passed. Docker-restart/guest-reboot persistence, IPv6 forced-forwarding behavior, host-local INPUT, Windows/Hyper-V and disconnected-WAN checks remain open.
 
 ## Images
 
