@@ -10,10 +10,10 @@ Status vocabulary: **Not started**, **In progress**, **Blocked**, **Passed**.
 
 | Sub-step | Work | Status | Acceptance criteria |
 |---|---|---|---|
-| M0.1 | Create Hyper-V VM | In progress | Generation 2, 12 vCPU, dynamic memory and VHDX settings verified; Dynamic Memory host settings still need checking |
+| M0.1 | Create Hyper-V VM | Passed | Generation 2, 12 vCPU, dynamic memory (2/4/16 GiB), buffer/priority and dynamically expanding VHDX verified |
 | M0.2 | Install Ubuntu Server 24.04 | Passed | Ubuntu Server 24.04.5 boots cleanly and guest sees expected CPU and disk |
 | M0.3 | Configure management networking and SSH | Passed | Windows reaches guest over Orbis-MGMT; guest management interface has no gateway; SSH login tested |
-| M0.4 | Baseline guest and memory tests | Not started | CPU, RAM, disk, Hyper-V balloon behavior and resource baseline recorded |
+| M0.4 | Baseline guest and memory tests | In progress | Idle/resource baseline, live balloon behavior and controlled memory observations recorded |
 | M0.5 | Verify nested virtualization | Not started | KVM acceleration tested; CHR feasibility recorded |
 | M0.6 | Install Docker and Containerlab | Not started | Versions pinned; basic Containerlab deployment succeeds |
 | M0.7 | Establish repository tooling | Not started | Inventory, topology, test and experiment directory structure established |
