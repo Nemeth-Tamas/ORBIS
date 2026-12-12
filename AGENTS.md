@@ -1,0 +1,60 @@
+# ORBIS contributor instructions
+
+These instructions apply to human contributors and AI-assisted development sessions.
+
+## Before doing work
+
+1. Read README.md.
+2. Read docs/STATUS.md.
+3. Read the relevant sections of docs/architecture.md, docs/addressing-plan.md and docs/roadmap.md.
+4. Treat the repository as the durable source of truth. Chat history is supplementary, not authoritative.
+5. Distinguish clearly between proposed, configured, running, tested and verified.
+
+## Change discipline
+
+- Prefer small, independently testable changes.
+- Do not skip milestone acceptance criteria.
+- Keep topologies, node configuration, addressing and experiment definitions in version control.
+- Pin container image versions; use digests for important reproducibility-sensitive images where practical.
+- Generate repetitive configuration from canonical inventory data rather than hand-maintaining inconsistent copies.
+- Record exact commands and meaningful test output in the status or experiment documentation.
+- Update docs/STATUS.md and docs/roadmap.md whenever implementation state changes.
+- When handing work to another chat or contributor, leave the next action and outstanding questions in docs/STATUS.md.
+
+## Isolation and safety rules
+
+- ORBIS is a simulated network, not a production router or gateway.
+- Never connect a simulated data-plane network to a physical/external Hyper-V switch.
+- Never enable Windows Internet Connection Sharing, host routing or bridging as a shortcut for lab connectivity.
+- Do not enable IP forwarding between the temporary provisioning adapter and the management or simulation planes.
+- The provisioning WAN is temporary. Disconnect it before normal experiments.
+- The management plane is for controlled administration only; it is not simulated Internet transit.
+- Test both IPv4 and IPv6 egress isolation before declaring the lab isolated.
+- Do not connect real home or CELLNET networks to ORBIS until a separately reviewed, explicitly scoped design exists.
+- Use synthetic customers, credentials, domains and traffic.
+
+## Secrets and data
+
+Never commit passwords, API tokens, private keys, VPN secrets, real customer data, or unredacted production configuration. Use example files and placeholders. Check packet captures before sharing or committing them.
+
+## Technical defaults
+
+- Hyper-V on the main Windows PC is the outer hypervisor.
+- Ubuntu Server 24.04 LTS is the lab host.
+- Docker and Containerlab orchestrate the Linux-based network lab.
+- FRRouting is the default routing implementation.
+- MikroTik CHR is optional and must not block FRR milestones.
+- Nested KVM support must be measured and verified inside the guest before relying on QEMU/KVM appliances.
+- Use IPv4 and IPv6 deliberately; do not assume IPv4-only tests prove dual-stack correctness.
+
+## Reporting
+
+When reporting progress, use these states:
+
+- **Proposed:** design only.
+- **Configured:** configuration written, not necessarily active.
+- **Running:** process or node is up.
+- **Tested:** a test command was run and passed.
+- **Verified:** the result was checked against an explicit acceptance criterion.
+
+Never describe a proposed or merely configured feature as working.
