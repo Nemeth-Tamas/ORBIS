@@ -61,11 +61,11 @@ if ! systemctl is-enabled --quiet orbis-host-isolation.service; then
 fi
 echo "PASS: host-isolation systemd service is enabled."
 
+CURRENT_NODE=""
 cleanup_routes() {
-  docker exec clab-orbis-firstnet-customer-novatel \
-    ip route del 1.1.1.1/32 >/dev/null 2>&1 || true
-  docker exec clab-orbis-firstnet-customer-fiberlink \
-    ip route del 1.1.1.1/32 >/dev/null 2>&1 || true
+  if [[ -n "$CURRENT_NODE" ]]; then
+    docker exec "$CURRENT_NODE" ip route del 1.1.1.1/32 >/dev/null 2>&1 || true
+  fi
 }
 trap cleanup_routes EXIT
 
@@ -82,6 +82,7 @@ do
     exit 1
   fi
 
+  CURRENT_NODE="$node"
   docker exec "$node" ip route replace 1.1.1.1/32 via "$gateway" dev eth0
 
   if docker exec "$node" ping -4 -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
@@ -89,6 +90,8 @@ do
     exit 1
   fi
 
+  docker exec "$node" ip route del 1.1.1.1/32
+  CURRENT_NODE=""
   echo "PASS: $node cannot use the Ubuntu host as an IPv4 Internet gateway."
 done
 
