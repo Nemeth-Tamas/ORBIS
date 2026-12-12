@@ -8,16 +8,16 @@ Status vocabulary: **Not started**, **In progress**, **Blocked**, **Passed**.
 
 **Current status: In progress**
 
-| Sub-step | Work | Acceptance criteria |
-|---|---|---|
-| M0.1 | Create Hyper-V VM | Generation 2 VM, 12 vCPU, dynamic memory and VHDX settings verified |
-| M0.2 | Install Ubuntu Server 24.04 | Guest boots cleanly and has the expected disk/CPU |
-| M0.3 | Configure management networking and SSH | Windows reaches guest over Orbis-MGMT; management interface has no gateway |
-| M0.4 | Baseline guest and memory tests | CPU, RAM, disk, Hyper-V balloon behavior and resource baseline recorded |
-| M0.5 | Verify nested virtualization | KVM availability tested; CHR feasibility recorded |
-| M0.6 | Install Docker and Containerlab | Versions pinned; basic Containerlab deployment succeeds |
-| M0.7 | Establish repository tooling | Inventory, topology, test and experiment directory structure established |
-| M0.8 | Prove isolation | No simulated IPv4/IPv6 egress to real networks; management still works |
+| Sub-step | Work | Status | Acceptance criteria |
+|---|---|---|---|
+| M0.1 | Create Hyper-V VM | In progress | Generation 2, 12 vCPU, dynamic memory and VHDX settings verified; Dynamic Memory host settings still need checking |
+| M0.2 | Install Ubuntu Server 24.04 | Passed | Ubuntu Server 24.04.5 boots cleanly and guest sees expected CPU and disk |
+| M0.3 | Configure management networking and SSH | Passed | Windows reaches guest over Orbis-MGMT; guest management interface has no gateway; SSH login tested |
+| M0.4 | Baseline guest and memory tests | Not started | CPU, RAM, disk, Hyper-V balloon behavior and resource baseline recorded |
+| M0.5 | Verify nested virtualization | Not started | KVM acceleration tested; CHR feasibility recorded |
+| M0.6 | Install Docker and Containerlab | Not started | Versions pinned; basic Containerlab deployment succeeds |
+| M0.7 | Establish repository tooling | Not started | Inventory, topology, test and experiment directory structure established |
+| M0.8 | Prove isolation | Not started | No simulated IPv4/IPv6 egress to real networks; management still works |
 
 ## M1 — First routed network
 
