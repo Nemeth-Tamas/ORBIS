@@ -1,160 +1,170 @@
 # ORBIS roadmap
 
-Milestones are sequential unless a dependency is explicitly documented. A milestone is complete only when its acceptance criteria have been tested and the result recorded in docs/STATUS.md.
+Milestones are sequential unless a dependency is documented. A milestone is complete only when its acceptance criteria have been tested and the result recorded in docs/STATUS.md.
 
 Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, **Passed**.
 
-## M0 — Foundation and isolation
-
-**Current status: Passed. Foundation, practical isolation and the first two-AS Internet are operational.**
-
-| Sub-step | Work | Status | Acceptance criteria |
-|---|---|---|---|
-| M0.1 | Create Hyper-V VM | Passed | Generation 2, 12 vCPU, fixed 16 GiB RAM and dynamically expanding VHDX verified |
-| M0.2 | Install Ubuntu Server 24.04 | Passed | Ubuntu Server 24.04.5 boots cleanly |
-| M0.3 | Configure management networking and SSH | Passed | Windows reaches guest over Orbis-MGMT; no guest management gateway; SSH login tested |
-| M0.4 | Capture resource baseline | Passed | CPU, fixed guest-visible RAM, swap, storage and relevant kernel modules recorded |
-| M0.5 | Verify nested KVM for CHR | Deferred | Not required for FRR/container-based mini-Internet; revisit only if a VM-based appliance is needed |
-| M0.6 | Install Docker and Containerlab | Passed | Docker and Containerlab installed; hello-world passed; non-root docker/clab_admins access verified |
-| M0.7 | Deploy and validate first topology | Passed | Four nodes deployed; all four dual-stack eBGP sessions Established; remote prefixes installed; bidirectional IPv4/IPv6 customer reachability and path traces pass |
-| M0.8 | Prove practical lab isolation | Passed | Persistent dual-stack DOCKER-USER policy installed; forced IPv4 host-gateway probes blocked from both customers; policy successfully reapplied and verified after Docker restart. Production-style host-local and Windows audits are outside current personal-lab scope |
-
-
-
-## M1 — First two-AS Internet
+## M0 — Host foundation and practical isolation
 
 **Status: Passed.**
 
+- Main Windows PC, Hyper-V and Ubuntu Server 24.04.5 Orbis VM.
+- 12 vCPU, fixed 16 GiB RAM and dynamically expanding 200 GB VHDX on E:.
+- Docker Engine and Containerlab installed.
+- Management SSH access established.
+- Practical Docker forwarding isolation policy installed and verified for the existing Containerlab lab.
+- No production-style security audit is required for this personal learning environment.
+
+## M1 — Containerlab dual-stack proof of concept
+
+**Status: Passed. Retained as a reference implementation.**
+
 - NovaTel AS65101 and FiberLink AS65102.
-- Dual-stack eBGP over a point-to-point interconnect.
+- Dual-stack eBGP.
 - One synthetic customer LAN behind each ISP.
-- Explicit prefix filters and route maps; each ISP advertises only its own customer prefix.
-- Bidirectional IPv4 and IPv6 reachability between customers.
-- Traceroute confirms the two-router path.
-- No public IPv4 or IPv6 egress from customer nodes.
-- One-command deployment, testing and teardown.
-- Host forwarding policy applied from DOCKER-USER for IPv4 and IPv6.
-- Persistent systemd policy and forced host-egress acceptance test.
+- Four IPv4/IPv6 BGP sessions Established.
+- Remote customer routes installed on both routers.
+- Bidirectional customer reachability and IPv4/IPv6 traceroutes passed.
+- No public egress through the simulated ISPs.
+- Persistent host-forwarding isolation policy passed its practical test and Docker-restart reapplication check.
 
-## M2 — Interior routing and redundancy
+See docs/experiments/001-two-as-ebgp.md.
 
-**Status: Not started**
+## M2 — GNS3 multi-vendor foundation
 
-- Add internal routers to each ISP.
+**Status: In progress. All four initial devices boot and their consoles are accessible. No inter-router links or ORBIS routing configuration yet.**
+
+| Step | Work | Status | Acceptance |
+|---|---|---|---|
+| M2.1 | Import and boot one device from each selected platform | Passed | Cisco 7200, CSR1000v, MikroTik CHR and FRR all boot; console access works |
+| M2.2 | Record GNS3 version, compute backend, project name/path and resource placement | Not started | GUI and compute roles are understood; project can be reopened |
+| M2.3 | Save the baseline GNS3 project and document appliance/image metadata | Not started | Project metadata and sanitized documentation are stored without proprietary image binaries |
+| M2.4 | Inspect interface names and connect the four routers in a chain | Not started | Three intended point-to-point links show up in the GNS3 canvas and on devices |
+| M2.5 | Allocate and configure IPv4/IPv6 point-to-point addressing | Not started | Each link has unique, non-overlapping IPv4 and IPv6 addressing |
+| M2.6 | Configure cross-vendor eBGP one adjacency at a time | Not started | All three eBGP sessions establish and exchange only intended test prefixes |
+| M2.7 | Verify end-to-end routing and a simple link-failure experiment | Not started | Expected routes and path are observed; withdrawing one link removes/replaces the expected route |
+
+Temporary first-test mapping:
+
+| Device | Temporary role | Proposed ASN |
+|---|---|---:|
+| Cisco 7200 | Titan Transit | 65001 |
+| Cisco CSR1000v | FiberLink | 65102 |
+| MikroTik CHR | NovaTel | 65101 |
+| FRRouting | AtlasNet | 65002 |
+
+The first chain is an interoperability exercise. Final commercial relationships, transit policies and peering topology are not yet fixed.
+
+## M3 — Interior routing
+
+**Status: Not started.**
+
+- Add internal routers or loopbacks where useful.
 - Configure OSPFv2 and OSPFv3 inside provider ASes.
-- Add redundant internal paths.
-- Inject link/router failures and measure convergence and packet loss.
-- Verify that internal routes and BGP advertisements recover correctly.
+- Advertise infrastructure and customer routes appropriately.
+- Compare connected/static and dynamic interior routing.
+- Introduce one simple internal path failure and observe convergence.
 
-## M3 — Competing transit providers
+## M4 — Competing transit and routing policy
 
-**Status: Not started**
+**Status: Not started.**
 
-- Add Titan Transit AS65001 and AtlasNet AS65002.
-- Connect ISPs to one or both transit providers.
-- Implement local preference, AS-path policy, communities and primary/backup transit.
-- Fail one transit link and verify reachability over the alternate.
-- Test route withdrawal, restoration and leak prevention.
+- Establish Titan Transit AS65001 and AtlasNet AS65002 as independent upstream providers in the logical design.
+- Add additional regional ISP links as needed.
+- Implement local preference, AS-path prepending, MED and BGP communities.
+- Test primary/backup transit and route withdrawal.
+- Experiment with route leaks and prevention in the isolated lab.
 
-## M4 — Internet exchange
+## M5 — Internet exchange
 
-**Status: Not started**
+**Status: Not started.**
 
-- Build an IXP Layer 2 peering fabric.
+- Build an IXP Layer-2 peering fabric.
 - Add Atlas-IX route server AS65500.
 - Establish member sessions and route-server policy.
 - Add bilateral peering.
-- Verify the route server is not a transit forwarding hop.
+- Verify that the route server is not a transit forwarding hop.
 
-## M5 — Customer access, NAT and CGNAT
+## M6 — Customer access, NAT and CGNAT
 
-**Status: Not started**
+**Status: Not started.**
 
 - Add residential and enterprise access networks.
-- Implement DHCP and customer isolation.
+- Implement DHCP and customer separation.
 - Add NAT44 and shared CGNAT pools.
-- Test port exhaustion and subscriber separation.
+- Test subscriber separation and port exhaustion.
 - Establish dual-stack customer access.
 
-## M6 — Independent DNS
+## M7 — Independent DNS
 
-**Status: Not started**
+**Status: Not started.**
 
 - Deploy authoritative and recursive DNS.
 - Build an internal root and delegated test hierarchy.
 - Verify resolution without public root or resolver dependencies.
-- Add reverse DNS, caching and TTL tests.
+- Add reverse DNS, caching and TTL experiments.
 - Later: DNSSEC, redundancy and resolver-failure scenarios.
 
-## M7 — Hosting and applications
+## M8 — Hosting and applications
 
-**Status: Not started**
+**Status: Not started.**
 
-- Deploy web, API, mail-like test services and CDN/content nodes.
+- Deploy web, API and other synthetic services.
 - Test application reachability across AS boundaries.
-- Add health checks and end-to-end measurements.
+- Add simple health checks and end-to-end measurements.
 
-## M8 — Traffic engineering and impairment
+## M9 — Traffic engineering and impairment
 
-**Status: Not started**
+**Status: Not started.**
 
 - Configure delay, jitter, bandwidth limits, queueing and packet loss.
-- Generate background traffic and congestion.
+- Generate background traffic and observe congestion.
 - Compare routing health with application performance.
 - Validate impairments with measurements.
 
-## M9 — Automated fault-injection engine
+## M10 — Repeatable fault experiments
 
-**Status: Not started**
+**Status: Not started.**
 
-- Define repeatable YAML experiment scenarios.
-- Automate link failures, router shutdowns and route changes.
-- Collect packet loss, RTT, BGP convergence and application availability.
-- Generate experiment reports and assertions.
-
-## M10 — MikroTik interoperability
-
-**Status: Deferred until needed**
-
-- Revisit nested KVM feasibility.
-- Introduce MikroTik CHR only when a RouterOS-specific experiment justifies it.
-- Verify RouterOS/FRR BGP and OSPF interoperability.
-- Test NAT, firewalling and VLAN scenarios.
-- Document licensing and throughput limitations.
+- Define small, repeatable experiment scenarios.
+- Automate link failures and route changes only after the manual experiment is understood.
+- Collect packet loss, RTT and BGP convergence.
+- Generate concise experiment notes.
 
 ## M11 — Virtual home and CELLNET
 
-**Status: Not started**
+**Status: Not started.**
 
 - Model a sanitized virtual home network.
 - Model a sanitized logical CELLNET network.
-- Add WireGuard as a controlled customer scenario.
+- Add WireGuard as a controlled customer scenario if useful.
 - Test dual-WAN failover, VLANs, DNS and firewall policy.
-- Do not connect production networks without a separate safety review.
+- Do not connect production networks without a separate, explicitly approved design.
 
 ## M12 — Observability and routing security
 
-**Status: Not started**
+**Status: Not started.**
 
-- Add routing and service monitoring.
+- Add lightweight routing/service monitoring.
 - Add BMP/BGP collection where useful.
 - Add RPKI and origin validation.
-- Experiment with route leaks, hijacks and invalid announcements inside the isolated lab.
+- Experiment with invalid announcements and route leaks inside ORBIS.
 
 ## M13 — Scale and reproducibility
 
-**Status: Not started**
+**Status: Not started.**
 
 - Increase node count gradually.
-- Measure CPU, RAM, disk I/O and forwarding performance.
-- Establish reproducible baseline deployments.
-- Document practical scale limits on the host.
+- Measure host CPU, RAM and disk I/O.
+- Record practical scale limits.
+- Keep baseline projects and experiments reproducible.
 
-## Definition of done for every milestone
+## Definition of done
 
-1. Configuration and topology are committed.
-2. Acceptance tests are repeatable.
-3. Actual results are recorded; failed tests are not hidden.
-4. Resource use and relevant convergence measurements are recorded.
+1. The topology/configuration for the milestone is saved.
+2. The user understands the commands and changes made.
+3. The acceptance test is repeatable and its actual result is recorded.
+4. Known limitations and the next step are documented.
 5. docs/STATUS.md and this roadmap are updated.
-6. Known limitations and next steps are documented.
+
+A milestone does not require production-grade hardening or elaborate automation unless the experiment itself is about those topics.

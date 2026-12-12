@@ -1,130 +1,126 @@
 # ORBIS
 
-**A reproducible, isolated miniature Internet.**
+**A reproducible, isolated miniature Internet built as a multi-vendor learning lab.**
 
-ORBIS is a network-simulation project running on the main Windows PC. It models multiple autonomous systems, competing ISPs, transit and peering, an Internet exchange, dual-stack routing, DNS, residential and enterprise customers, traffic impairment, failures and recovery.
+ORBIS runs on the main Windows PC (not Nimbus). The goal is to create a small, realistic Internet ecosystem with competing autonomous systems, ISPs, transit, an Internet exchange, dual-stack routing, DNS, residential and enterprise customers, traffic impairment, failures and recovery.
 
-The objective is to operate a small but realistic Internet ecosystem—not merely a collection of disconnected networking exercises.
+The primary interactive environment is now **GNS3**. The earlier Containerlab implementation remains in the repository as a working, tested reference and automation platform.
+
+## Current direction
+
+- **GNS3 GUI on Windows** for the visual topology, device consoles, links and packet captures.
+- **Dynamips** for classic Cisco IOS routers.
+- **QEMU** for virtual appliances such as Cisco CSR1000v and MikroTik CHR.
+- **Docker** for lightweight FRRouting and Linux service nodes.
+- **Containerlab** remains available for repeatable container-based experiments and the completed first two-AS proof of concept.
+- **GitHub is the durable source of truth** for project decisions, sanitized configurations, experiments, status and handovers.
+
+The GNS3 compute backend used by the current project (GNS3 VM, local server or remote server) still needs to be recorded. GNS3 recommends using its VM on Windows for QEMU-based appliances and more complex topologies; see the [GNS3 getting-started documentation](https://docs.gns3.com/docs).
+
+## Current multi-vendor bench
+
+All four devices have booted and their consoles are accessible. **They are not yet connected to one another and no ORBIS IP addressing or routing configuration has been applied to them.**
+
+| Temporary test role | ASN (proposed) | Device | Execution engine | Observed software |
+|---|---:|---|---|---|
+| Titan Transit | 65001 | Cisco 7200 | Dynamips | IOS 12.4(24)T5 |
+| FiberLink | 65102 | Cisco CSR1000v | QEMU | CSR1000v IOS-XE image selected: csr1000v-universalk9.17.03.06-serial.qcow2; boot log reported IOS-XE 17.3.05 |
+| NovaTel | 65101 | MikroTik CHR | QEMU | RouterOS 7.24.5 |
+| AtlasNet | 65002 | FRRouting | Docker | FRR 10.3 |
+
+These provider labels and ASNs are the proposed first interoperability-test mapping, not yet configured or a final commercial topology.
+
+### First proposed test
+
+A simple four-AS chain will let us practise eBGP across different network operating systems:
+
+~~~text
+Titan Transit       FiberLink          NovaTel            AtlasNet
+Cisco 7200  -------- CSR1000v ---------- MikroTik CHR ----- FRRouting
+AS65001              AS65102             AS65101            AS65002
+~~~
+
+The immediate goal is not to build the entire Internet at once. First we will identify the GNS3 compute server, save the project, inspect the actual interfaces, connect the four routers, and then configure IPv4/IPv6 and eBGP one link at a time.
+
+## Existing platform and Containerlab work
+
+The project originally began on this stack, which remains operational and is not being discarded:
+
+| Layer | Confirmed implementation |
+|---|---|
+| Physical host | Main Windows 11 PC |
+| Hypervisor | Hyper-V |
+| Linux VM | Orbis, Ubuntu Server 24.04.5 LTS |
+| VM CPU | 12 vCPU |
+| VM memory | Fixed 16 GiB; Dynamic Memory disabled |
+| VM disk | 200 GB dynamically expanding VHDX on E:\Hyper-V\Orbis |
+| Container runtime | Docker Engine 29.10.2 |
+| Containerlab | 0.83.0 |
+
+Containerlab deployed NovaTel AS65101 and FiberLink AS65102 with one synthetic customer behind each. The four IPv4/IPv6 eBGP sessions, customer reachability, route exchange and path traces passed. The practical host-forwarding isolation policy was installed and its Docker-restart persistence was verified. See [Experiment 001](docs/experiments/001-two-as-ebgp.md) and [current status](docs/STATUS.md).
+
+The Orbis VM is a separate existing lab host. Do not assume it is the GNS3 compute server until that is explicitly checked.
 
 ## Project principles
 
-1. **Isolation first.** Simulated networks must never accidentally provide transit to or from the real Internet or physical home/CELLNET networks.
-2. **Reproducibility.** Topologies, configuration, experiments and tests belong in Git.
-3. **Incremental validation.** Every milestone has explicit acceptance tests.
-4. **Open source first.** FRRouting, Linux networking, Containerlab and standard DNS/DHCP software are the defaults. MikroTik CHR is optional.
-5. **Resource awareness.** Prefer lightweight containers and network namespaces. Use full virtual machines only where technically necessary.
+1. **Isolation first, proportionately.** Simulated networks must not accidentally provide transit to the real Internet, physical home network or CELLNET.
+2. **Reproducibility.** Keep topologies, sanitized configurations, experiments and results in Git.
+3. **Learn by doing.** The user manually creates the topology and types device commands.
+4. **Incremental validation.** Test the current step, then move on. Avoid exhaustive production-style hardening and unnecessary diagnostic rabbit holes.
+5. **Multi-vendor realism.** Use Cisco, MikroTik and FRRouting where they provide useful interoperability learning; add other vendors when justified.
 6. **Document reality.** Proposed, configured, running, tested and verified are different states.
-7. **Keep the scope practical.** ORBIS is a personal learning lab, not a production network. Build enough isolation to prevent accidental Internet transit, then spend effort on networking experiments rather than exhaustive hardening or uptime engineering.
+7. **Protect proprietary material.** Never commit router disk images, licensed software binaries, credentials, private keys or customer data.
 
-## Host platform
+## Intended Internet ecosystem
 
-The project runs on the **main Windows PC**, not Nimbus.
-
-| Layer | Implementation |
-|---|---|
-| Physical host | Windows 11 |
-| Hypervisor | Hyper-V |
-| Linux lab host | Ubuntu Server 24.04.5 LTS |
-| VM | Orbis |
-| Container runtime | Docker Engine 29.10.2 |
-| Containerlab | 0.83.0 |
-| Primary routing stack | FRRouting |
-| Optional RouterOS nodes | MikroTik CHR, only if later needed |
-| Source of truth | This Git repository |
-
-### VM configuration
-
-| Setting | Confirmed |
-|---|---|
-| Generation | 2 |
-| vCPU | 12 |
-| Memory | Fixed 16 GiB; Hyper-V Dynamic Memory disabled |
-| Virtual disk | 200 GB dynamically expanding VHDX |
-| Disk location | E:\Hyper-V\Orbis |
-| Guest OS | Ubuntu Server 24.04.5 LTS |
-
-The fixed-memory configuration was verified after reboot. Ubuntu reported approximately 15 GiB total and 14 GiB available at idle; Docker reported 16,766,554,112 bytes of memory (approximately 15.62 GiB) and 12 CPUs. See current status in docs/STATUS.md.
-
-### Hyper-V network adapters
-
-- **Provisioning-WAN:** Hyper-V Default Switch, temporary package/image downloads only. Disconnect before normal isolated experiments.
-- **Management:** Internal Hyper-V switch Orbis-MGMT. Windows host 172.31.250.1/24; Ubuntu guest 172.31.250.2/24. No default gateway on the guest management interface.
-
-Never bridge either adapter to the simulated data plane. Never enable Windows Internet Connection Sharing.
-
-## First simulated Internet
-
-The first topology is a dual-stack eBGP peering between:
-
-~~~text
-Customer A                 Customer B
-198.18.16.10               198.18.32.10
-     |                          |
-     |                          |
-NovaTel AS65101  ========  FiberLink AS65102
-                  eBGP
-             IPv4 + IPv6
-~~~
-
-The first deployment has passed its functional acceptance checks:
-
-- All four IPv4/IPv6 eBGP sessions are Established.
-- Each ISP has installed the other ISP's IPv4 and IPv6 customer prefixes.
-- Both customers can reach each other over IPv4 and IPv6, with 0% packet loss in the recorded three-packet tests.
-- IPv4 and IPv6 traceroutes show the customer gateway, inter-AS link and remote customer.
-- Neither ISP has a default route.
-- Neither customer can reach the public IPv4/IPv6 test addresses through its ISP.
-
-The persistent host-forwarding policy is installed and enabled on Orbis. The expanded acceptance suite passed: IPv4 and IPv6 DOCKER-USER rules were verified, both customer containers failed forced IPv4 attempts to use the Ubuntu host as an Internet gateway, and the IPv4 DROP counter increased from 0 to 2 packets. The complete dual-stack BGP/customer suite also passed. Restarting Docker subsequently caused the systemd service to run again, reinstall the policy, and leave both IPv4 and IPv6 DOCKER-USER jumps present.
-
-**Core isolation acceptance for this personal lab is complete.** This is not a production security audit: host-local INPUT, exhaustive Windows/Hyper-V hardening, forced IPv6 forwarding (disabled in the guest), and a separate disconnected-WAN test are outside the current scope. Revisit those boundaries only if ORBIS is later connected to real home/CELLNET networks or its threat model changes.
-
-## Intended simulated Internet
-
-The eventual ecosystem will contain:
-- Competing transit providers and regional ISPs, each with its own ASN and routing policy.
-- eBGP between autonomous systems and OSPF inside provider networks.
-- An Internet exchange with a route server and bilateral peering.
-- IPv4 and IPv6, customer addressing, NAT44 and CGNAT.
-- Recursive and authoritative DNS with an internally operated root/delegation hierarchy.
+- Competing transit providers and regional ISPs.
+- eBGP between autonomous systems and OSPF/IS-IS inside provider networks.
+- An Internet exchange with a Layer-2 peering fabric, route server and bilateral peering.
+- IPv4, IPv6, NAT44 and CGNAT.
+- Recursive and authoritative DNS with an internally operated test hierarchy.
 - Residential, mobile, hosting and enterprise customer networks.
 - Simulated bandwidth, latency, jitter, congestion and packet loss.
-- Redundant links, route failures, convergence measurements and automated recovery tests.
+- Redundant links, route failures, convergence and automatic recovery.
 - Virtual home and CELLNET networks in a later phase.
 
-All simulated addressing is lab-only. See the addressing plan in docs/addressing-plan.md.
+All addresses and traffic are synthetic and lab-only. See [the addressing plan](docs/addressing-plan.md).
 
 ## Repository map
 
-- docs/STATUS.md — exact current implementation state and next actions.
-- docs/architecture.md — platform, network planes, topology and isolation design.
-- docs/addressing-plan.md — private ASNs and synthetic address allocations.
+- docs/STATUS.md — exact current state and next action.
+- docs/architecture.md — platform, network planes and intended design.
 - docs/roadmap.md — milestones and acceptance criteria.
-- docs/experiments/001-two-as-ebgp.md — first topology and acceptance tests.
-- docs/security/host-isolation.md — host forwarding policy, evidence and remaining security gates.
-- topology/first-network.clab.yml — Containerlab topology (maintained by the user).
-- configs/first-network — FRR startup configurations.
-- scripts — image pull, deploy, test, host isolation and destroy scripts.
-- systemd/orbis-host-isolation.service — boot-time host forwarding policy.
-- AGENTS.md — contributor and AI-assisted session instructions.
+- docs/addressing-plan.md — private-use ASNs and synthetic address allocations.
+- docs/experiments/001-two-as-ebgp.md — completed Containerlab proof of concept.
+- docs/handover/ — chat-to-chat project handovers.
+- docs/security/host-isolation.md — practical isolation implementation and evidence.
+- topology/, configs/, scripts/, systemd/ — original Containerlab implementation.
+
+GNS3 project files and sanitized device configurations will be added after the project location and compute backend are confirmed. Cisco and other proprietary appliance images remain local and are never stored in Git.
 
 ## Working agreement
 
-**The repository is the durable project memory.** At the start of a new chat or work session, read README.md, docs/STATUS.md and the relevant design documents.
+**The repository is the durable project memory.** At the start of a new chat, read README.md, docs/STATUS.md, docs/roadmap.md and the latest handover.
 
-The default development workflow is VS Code Remote SSH. The user prefers to author/type topology YAML personally; the assistant should not modify topology/ unless explicitly asked. When the user explicitly asks for GitHub-side work, the assistant may edit supporting scripts, tests and documentation directly on the repository.
+The user wants to learn by manually operating the lab:
 
-After each meaningful change:
-1. Update docs/STATUS.md with what actually happened.
-2. Record test commands and results.
-3. Update roadmap status.
-4. Commit scripts and sanitized configuration.
-5. Record unresolved questions instead of silently guessing.
+- Explain the purpose of the current step.
+- Give one small, exact GUI action or command at a time.
+- The user types every command personally in the appropriate GNS3 console or VS Code Remote SSH terminal.
+- Wait for the output before giving the next step.
+- Do not silently execute commands, bulk-configure routers, generate a pile of scripts, or skip ahead.
+- Show file paths and complete contents when a file needs to be created or edited.
+- The user owns the GNS3 topology and router CLI configuration unless they explicitly ask for direct editing.
+- When explicitly asked to update GitHub documentation or supporting files, make the requested repository changes and report the exact paths.
 
-Never commit credentials, private keys, production configurations containing secrets, customer data or sensitive packet captures.
+ORBIS is a personal learning lab, not a production ISP. Keep isolation sensible and avoid unnecessary security, uptime or diagnostic work that does not support the current milestone.
 
-## Current phase
+Never commit credentials, private keys, proprietary router images, production configurations containing secrets, customer data or sensitive packet captures.
 
-**M0 — Foundation and practical isolation: passed. M1 — First two-AS Internet: passed.**
+## Current milestone
 
-Next: M2 — add internal routers and OSPF inside NovaTel and FiberLink. Nested KVM remains deferred because FRR runs directly in containers.
+- **M0 — Host foundation and practical isolation:** Passed.
+- **M1 — Containerlab dual-stack two-AS proof of concept:** Passed.
+- **M2 — GNS3 multi-vendor bring-up:** In progress; all four initial devices boot and have working consoles.
+
+See docs/STATUS.md for the precise handover.

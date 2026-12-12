@@ -1,6 +1,6 @@
-# Experiment 001 — First two-AS Internet
+# Experiment 001 — First two-AS Internet (Containerlab)
 
-**State: Functional and host-forwarding acceptance passed; Windows and remaining isolation gates in progress.**
+**State: Passed.** This is the completed Containerlab proof of concept and remains as a reproducible reference. The active interactive multi-vendor lab is now tracked in docs/STATUS.md and docs/handover/2026-12-12-gns3-multivendor.md.
 
 ## Objective
 
@@ -36,11 +36,11 @@ The routers use the same point-to-point link for IPv4 and IPv6 BGP sessions:
 
 This deliberately starts with bilateral ISP peering, not transit. Transit providers and the IXP are later milestones.
 
-## Deployment record
+## Deployment and verification record
 
 **Date:** 2026-12-12  
 **Containerlab:** 0.83.0  
-**Result:** Initial deployment successful.
+**Result:** Deployment and functional acceptance passed.
 
 The first attempt failed during topology validation because startup-config paths pointed to topology/configs, which does not exist. The topology was corrected to use ../configs/first-network/... paths relative to the topology file's directory. The next deployment created all four containers and all three data-plane links successfully.
 
@@ -58,30 +58,25 @@ Containerlab reported these links created:
 - novatel:eth2 ↔ fiberlink:eth2
 - fiberlink:eth1 ↔ customer-fiberlink:eth1
 
-The container startup and link creation are verified. All four IPv4/IPv6 eBGP sessions reached Established. Each ISP installed the remote customer's IPv4 and IPv6 prefix. Both customers passed bidirectional three-packet IPv4 and IPv6 pings with 0% packet loss. Traceroutes showed the customer gateway, inter-AS peer and remote customer. Neither ISP had a default route, and public IPv4/IPv6 egress tests through the ISP routers failed.
+All four IPv4/IPv6 eBGP sessions reached Established. Each ISP installed the remote customer's IPv4 and IPv6 prefix. Both customers passed bidirectional three-packet IPv4 and IPv6 pings with 0% packet loss. Traceroutes showed the customer gateway, inter-AS peer and remote customer. Neither ISP had a default route, and public IPv4/IPv6 egress tests through the ISP routers failed.
 
-## Isolation design
+## Practical isolation result
 
-- All data-plane links are Containerlab veth pairs inside the Orbis Ubuntu VM.
-- No data-plane link attaches to a physical or external Hyper-V switch.
-- Containerlab management bridge: 172.31.251.0/24.
-- Management bridge IP masquerading is disabled.
-- Containerlab external-access is disabled.
-- The FRR containerlab image removes its management-interface default routes.
-- Customer nodes use their ISP as the default gateway; the ISP routers have no default route.
+- All data-plane links were Containerlab veth pairs inside the Orbis Ubuntu VM.
+- The Containerlab management bridge used 172.31.251.0/24, with IP masquerading disabled and Containerlab external access disabled.
+- A persistent IPv4/IPv6 DOCKER-USER forwarding policy was installed by scripts/install-host-isolation.sh and orbis-host-isolation.service.
+- The expanded acceptance suite verified both address-family policy hooks and forced both customers to route 1.1.1.1/32 via the Ubuntu host. Both probes failed as intended and the IPv4 DROP counter increased from 0 to 2 packets.
+- After sudo systemctl restart docker, the service ran again, rediscovered the Containerlab management bridge and reinstalled the IPv4/IPv6 rules. Both DOCKER-USER jump checks succeeded.
+- The complete dual-stack BGP/customer suite passed after the isolation policy was installed.
 
-The Ubuntu host has IPv4 forwarding enabled for Docker, while IPv6 forwarding is disabled. Docker's FORWARD chain accepted traffic originating on the management bridge, so a separate DOCKER-USER policy is required. The initial manual IPv4/IPv6 DROP rules blocked a forced route from the NovaTel customer via 172.31.251.1 to 1.1.1.1; the IPv4 DROP counter increased by 3 packets / 252 bytes.
-
-The persistent implementation has now been installed on Orbis through scripts/install-host-isolation.sh. The systemd service is enabled, and its startup log confirms successful installation of the IPv4 and IPv6 rules. The expanded scripts/test-first-network.sh run passed the complete dual-stack BGP/customer suite, verified both address-family rule sets and systemd enablement, and forced both customers to route 1.1.1.1/32 via 172.31.251.1. Both probes failed as intended; the IPv4 DROP counter increased from 0 to 2 packets. The temporary routes were removed.
-
-Host-forwarding acceptance for this tested IPv4 path is passed. Docker-restart/guest-reboot persistence, IPv6 forced-forwarding behavior, host-local INPUT, Windows/Hyper-V and disconnected-WAN checks remain open.
+This is practical isolation for the current personal learning lab, not a production security audit. The policy blocks routed forwarding through the protected management bridge; it does not filter same-bridge Layer-2 traffic or host-local INPUT/OUTPUT. Revisit those boundaries only if the topology changes or real home/CELLNET networks are deliberately attached.
 
 ## Images
 
 - FRR: quay.io/frrouting/frr:containerlab-10.7.1
 - Customer endpoints: wbitt/network-multitool:3.24.4
 
-The user confirmed both images have been pulled. Their immutable RepoDigests still need to be recorded in docs/STATUS.md.
+The user confirmed both images were pulled. Immutable RepoDigests were not recorded.
 
 ## Commands
 
@@ -97,7 +92,7 @@ bash scripts/destroy-first-network.sh
 
 ## Acceptance criteria
 
-| # | Acceptance criterion | Current state |
+| # | Acceptance criterion | Result |
 |---:|---|---|
 | 1 | All four containers are running; customer endpoints become healthy | Passed |
 | 2 | NovaTel's IPv4 and IPv6 BGP sessions to FiberLink are Established | Passed |
@@ -107,8 +102,8 @@ bash scripts/destroy-first-network.sh
 | 6 | Traceroute shows the two-ISP path | Passed for IPv4 and IPv6 |
 | 7 | Neither ISP router has an IPv4 or IPv6 default route | Passed |
 | 8 | Customer nodes cannot reach public IPv4 or IPv6 test destinations through their ISP | Passed |
-| 9 | No forwarding path exists from the lab/management planes to Provisioning-WAN or the physical network | In progress; persistent policy installed and enabled, IPv4 bypass blocked from both customers; restart/reboot, host-local, Windows and disconnected-WAN gates pending |
+| 9 | Practical host-forwarding isolation for the Containerlab management bridge | Passed; forced IPv4 host-gateway probes blocked from both customers and policy reapplied after Docker restart |
 
-## Expected next experiment
+## Relationship to the current project
 
-After this experiment passes, add an internal router to each ISP and move from directly connected customer prefixes to OSPFv2/OSPFv3 inside each AS. Then add Titan Transit and AtlasNet as upstream providers and test BGP preference/failover.
+This experiment is complete and retained as the first working Internet baseline. The next learning phase uses GNS3 to bring Cisco 7200, Cisco CSR1000v, MikroTik CHR and FRRouting together in one interactive multi-vendor topology. See docs/STATUS.md and the latest handover.

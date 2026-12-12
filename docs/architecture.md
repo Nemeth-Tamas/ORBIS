@@ -1,195 +1,190 @@
 # ORBIS architecture
 
-## 1. Design objective
+## 1. Objective
 
-Build a self-contained, reproducible miniature Internet on the main Windows PC. The lab uses real routing stacks and real packet forwarding while remaining isolated from the physical network and public Internet during experiments.
+Build a realistic, isolated miniature Internet on the main Windows PC. Use real network operating systems and real packet forwarding so that routing, policy, failure and service behaviour can be explored across vendors.
 
-The architecture separates the Windows host, the Linux lab host, the management plane and the simulated data plane.
+ORBIS is a personal learning lab, not a production ISP. The design should be reproducible and reasonably isolated without turning every milestone into a production security audit.
 
-## 2. Virtualization layers
+## 2. Platform direction
+
+GNS3 is now the primary interactive topology environment. The earlier Containerlab build remains a tested reference and a useful automation path.
 
 ~~~text
 Main Windows 11 PC
 |
++-- GNS3 GUI
+|   |
+|   +-- ORBIS GNS3 project
+|       |
+|       +-- GNS3 controller / compute server
+|           (exact backend and location to be confirmed)
+|           |
+|           +-- Dynamips: Cisco 7200
+|           +-- QEMU: Cisco CSR1000v
+|           +-- QEMU: MikroTik CHR
+|           +-- Docker: FRRouting
+|
 +-- Hyper-V
     |
-    +-- Orbis VM
+    +-- Orbis Ubuntu Server 24.04.5 VM
         |
-        +-- Ubuntu Server 24.04.5 LTS
-            |
-            +-- Docker Engine
-            |   |
-            |   +-- Containerlab
-            |       +-- FRRouting routers
-            |       +-- Linux customer hosts and services
-            |       +-- DNS, DHCP and application nodes
-            |       +-- Linux bridges / veth links
-            |
-            +-- Optional QEMU/KVM appliances
-                +-- MikroTik CHR, only if a later experiment needs it
+        +-- Docker Engine
+        +-- Containerlab 0.83.0
+        +-- completed two-AS FRR proof of concept
+        +-- existing host-forwarding isolation service
 ~~~
 
-Hyper-V is the outer hypervisor. Docker and Containerlab run inside the Ubuntu guest. WSL2 is not the primary runtime.
+The GNS3 GUI, controller, compute server and emulators are separate roles. The current devices are booted and usable, but the exact GNS3 compute backend (GNS3 VM, Windows local server or another remote server) has not yet been recorded. Do not assume that the existing Orbis Ubuntu VM is hosting GNS3.
 
-## 3. VM configuration
+GNS3's documentation recommends using the GNS3 VM on Windows when running QEMU appliances or more complex topologies. Confirm the active backend before changing it or moving appliances. References:
+- https://docs.gns3.com/docs
+- https://docs.gns3.com/docs/using-gns3/design/architecture
+- https://docs.gns3.com/docs/getting-started/installation/remote-server
 
-| Resource | Confirmed configuration |
+## 3. Existing Windows / Hyper-V foundation
+
+The project runs on the main Windows PC, not Nimbus.
+
+| Item | Confirmed state |
 |---|---|
-| vCPU | 12 |
-| RAM | Fixed 16 GiB; Hyper-V Dynamic Memory disabled |
-| VHDX | 200 GB dynamically expanding |
-| VHDX location | E:\Hyper-V\Orbis |
+| Physical host | Main Windows 11 PC |
+| CPU | AMD Ryzen 9 7900X |
+| Outer hypervisor | Hyper-V |
+| Existing VM | Orbis, Generation 2 |
+| VM vCPU | 12 |
+| VM memory | Fixed 16 GiB; Dynamic Memory disabled |
+| VM disk | 200 GB dynamically expanding VHDX on E:\Hyper-V\Orbis |
 | Guest OS | Ubuntu Server 24.04.5 LTS |
-| Hyper-V generation | 2 |
-| Guest RAM observation | 15 GiB total and 14 GiB available in free -h |
-| Docker memory observation | 16,766,554,112 bytes (approximately 15.62 GiB) |
-| Docker | 29.10.2 |
+| Docker Engine | 29.10.2 |
 | Containerlab | 0.83.0 |
 
-AMD-V is exposed to the guest and kvm_amd/kvm modules are loaded. Actual QEMU/KVM acceleration has not been tested and is not required for FRR containers. Hyper-V Dynamic Memory is disabled, so a balloon-pressure experiment is not currently applicable.
+The Orbis VM is the original Containerlab host. It remains available, but its future role relative to GNS3 is undecided. Do not install a second GNS3 server or repurpose the VM until the actual current GNS3 backend has been identified.
 
-## 4. Network planes
+## 4. Current GNS3 device bench
 
-### 4.1 Provisioning WAN
+All four devices have booted and their consoles are accessible. They are not yet connected to each other, and no ORBIS addressing or routing configuration has been applied.
 
-- Hyper-V switch: Default Switch.
-- Purpose: temporary Ubuntu package downloads and container image pulls.
-- Not part of the simulated Internet.
-- Disconnect this adapter before ordinary lab experiments.
-- Never bridge it to the management or simulated data-plane networks.
-- Never enable Windows ICS or Linux forwarding to make the lab reachable from the Internet.
+| Temporary test role | Proposed ASN | Appliance | Engine | Observed image/software |
+|---|---:|---|---|---|
+| Titan Transit | 65001 | Cisco 7200 | Dynamips | IOS 12.4(24)T5 |
+| FiberLink | 65102 | Cisco CSR1000v | QEMU | csr1000v-universalk9.17.03.06-serial.qcow2; boot log reported IOS-XE 17.3.05 |
+| NovaTel | 65101 | MikroTik CHR | QEMU | RouterOS 7.24.5 |
+| AtlasNet | 65002 | FRRouting | Docker | FRR 10.3 |
 
-### 4.2 Management plane
+The labels and ASNs are a proposed first interoperability-test mapping, not yet configured. The CSR image filename and boot-time version string differ; record the actual running version during the first CLI inventory.
 
-- Hyper-V switch: Orbis-MGMT, type Internal.
-- Windows host address: 172.31.250.1/24.
-- Ubuntu guest address: 172.31.250.2/24.
-- No default gateway on the Ubuntu management interface.
-- Used for SSH, deployment and controlled observability.
-- Must not become a gateway between the physical network and the lab.
+### Cisco 7200 interfaces
 
-### 4.3 Containerlab management bridge
+The original template exposed one FastEthernet interface. A PA-2FE-TX adapter was added in slot 1. The console showed:
+- FastEthernet0/0
+- FastEthernet1/0
+- FastEthernet1/1
 
-The first topology defines a separate Docker bridge:
-- Name: orbis-firstnet-mgmt.
-- IPv4 subnet: 172.31.251.0/24.
-- IP masquerading disabled.
-- Containerlab external-access disabled.
-- No IPv6 management subnet in the initial lab.
+They were administratively down at initial boot, as expected before configuration or link activation.
 
-The first successful deployment created this bridge and assigned:
-- FiberLink customer: 172.31.251.2.
-- NovaTel customer: 172.31.251.3.
-- FiberLink router: 172.31.251.4.
-- NovaTel router: 172.31.251.5.
+### QEMU selection
 
-This bridge is an out-of-band control path for the containers, not simulated Internet transit. The Docker network currently reports Internal=false and nat-unprotected gateway mode, although IP masquerading is disabled and Containerlab external access is disabled. ORBIS therefore adds a host forwarding policy in Docker's DOCKER-USER chain. The policy blocks routed traffic both from and into the management bridge for IPv4 and IPv6. The manually tested rules blocked the forced IPv4 host-egress attempt; the persistent implementation is committed but still needs to be installed and verified on the guest.
+The standard 64-bit executable /usr/bin/qemu-system-x86_64 version 10.2.1 was selected for the CSR template. This records the selection made in the appliance configuration; it does not by itself prove which host is running QEMU or that nested acceleration is enabled.
 
-### 4.4 Simulated data plane
+## 5. First multi-vendor topology
 
-All simulated router/customer links are Containerlab-created veth pairs inside the Ubuntu VM. They are not attached to any physical or external Hyper-V switch.
-
-The first topology is:
+The proposed first test is a simple chain with one AS per vendor:
 
 ~~~text
-Customer A                         Customer B
-198.18.16.10                       198.18.32.10
-2001:db8:101:1::10                 2001:db8:102:1::10
-     |                                  |
-NovaTel AS65101  ===== dual-stack ==== FiberLink AS65102
-                   eBGP
+Titan Transit       FiberLink          NovaTel            AtlasNet
+Cisco 7200  -------- CSR1000v ---------- MikroTik CHR ----- FRRouting
+AS65001              AS65102             AS65101            AS65002
 ~~~
 
-The successful initial deployment created these links:
-- customer-novatel:eth1 ↔ novatel:eth1.
-- novatel:eth2 ↔ fiberlink:eth2.
-- fiberlink:eth1 ↔ customer-fiberlink:eth1.
+This is an interoperability test, not yet the final Internet topology. The immediate sequence is:
 
-Each ISP advertises only its own customer prefix. Both ISP routers have no default route, and each customer uses its local ISP router as its default gateway. All four dual-stack eBGP sessions are Established, the remote customer prefixes are installed, and bidirectional IPv4/IPv6 customer pings and traceroutes have passed. Public IPv4/IPv6 egress tests through the ISP routers fail as expected.
+1. Confirm the GNS3 compute server and project location.
+2. Save the GNS3 project.
+3. Inspect and record actual interface names on all four devices.
+4. Connect the three point-to-point links in the GNS3 canvas.
+5. Allocate non-overlapping IPv4 /31 and IPv6 /127 link prefixes.
+6. Configure one link and one eBGP session at a time.
+7. Verify route exchange and end-to-end forwarding.
+8. Add customer endpoints and realistic routing policy after the four-router baseline works.
 
-### 4.5 Host forwarding policy
+Do not assume interface names from an appliance template. Read them from the running devices before assigning links or addresses.
 
-The host's IPv4 forwarding is enabled for Docker, so the global FORWARD default policy alone is not a sufficient boundary. Docker installs its own forwarding ACCEPT rules. ORBIS uses a dedicated ORBIS-ISOLATION chain, jumped to from the start of DOCKER-USER in both iptables and ip6tables.
+## 6. Network planes and isolation
 
-For each protected management bridge:
-- Drop forwarded packets arriving from that bridge and leaving through another interface.
-- Drop forwarded packets arriving from another interface and entering that bridge.
-- Return all unrelated forwarded traffic to Docker's normal processing.
+### 6.1 Physical and management access
 
-The policy does not affect Layer-2 traffic between peers on the same bridge. It does not filter host-local INPUT/OUTPUT traffic or Windows/Hyper-V routing. See docs/security/host-isolation.md for implementation, tests and limitations.
+The existing Orbis VM has two Hyper-V adapters:
 
-### 4.6 Isolation acceptance checks
+- **Provisioning-WAN:** Hyper-V Default Switch, used temporarily for Ubuntu package and container image downloads.
+- **Management:** Internal switch Orbis-MGMT; Windows host 172.31.250.1/24, Ubuntu guest 172.31.250.2/24, with no default gateway on the guest management interface.
 
-Before normal experiments:
-- Provisioning-WAN is disconnected.
-- Orbis-MGMT has no default gateway on the Ubuntu guest.
-- IPv4 and IPv6 DOCKER-USER policies block forwarding both into and out of each ORBIS management bridge.
-- Forced IPv4 host-gateway probes from simulated customers fail and increment the ORBIS DROP counter when the host has an upstream default route.
-- No simulated router or customer network has a path to the physical LAN.
-- IPv4 public-address connectivity from simulated nodes fails.
-- IPv6 global-address connectivity from simulated nodes fails.
-- Host-local services reachable from the Docker bridge are inventoried and explicitly reviewed.
-- Windows Hyper-V routing, forwarding and Internet Connection Sharing are checked.
-- Windows can still reach Ubuntu over Orbis-MGMT.
-- Functional tests pass again with Provisioning-WAN disconnected.
+These adapters belong to the existing Ubuntu VM. They are not simulated ISP links.
 
-Isolation must be tested, not inferred from the topology drawing or the absence of a default route in one node.
+### 6.2 GNS3 data plane
 
-## 5. Network lab implementation
+GNS3 router links should remain inside the emulated lab. Do not attach simulated ISP/customer links to a physical/external Hyper-V switch or a Windows Cloud/NAT connection that gives the lab unintended access to the real LAN or Internet.
 
-### Primary implementation
+The lab should use synthetic addresses and test traffic. Do not connect real home or CELLNET networks without a separately scoped design and explicit decision.
 
-- Containerlab for topology lifecycle and link definitions.
-- Containerlab's native FRR node kind for routing nodes.
-- Lightweight Linux containers for endpoints, services and traffic generators.
-- Linux bridges and veth pairs for virtual Ethernet.
-- Linux traffic control/netem for delay, jitter, loss and rate shaping.
-- Python and pytest for experiment orchestration and acceptance tests.
+### 6.3 Existing Containerlab management plane
 
-### Optional RouterOS integration
+The earlier Containerlab topology uses Docker management bridge orbis-firstnet-mgmt on 172.31.251.0/24, with masquerading disabled and Containerlab external access disabled. A persistent IPv4/IPv6 forwarding policy is installed in Docker's DOCKER-USER chain. The functional customer tests and practical host-gateway bypass test passed, and policy reapplication after Docker restart was verified.
 
-MikroTik CHR is secondary and is not a dependency for the initial build. Revisit nested KVM and QEMU only when a RouterOS-specific experiment is justified. Verify actual /dev/kvm acceleration before relying on VM-based appliances. Account for CHR licensing and throughput restrictions.
+That isolation work applies to the existing Orbis/Containerlab environment. It does not automatically prove anything about the GNS3 compute backend or Windows host networking. Keep GNS3 links separate from physical networks and perform only the practical checks needed for the GNS3 milestone.
 
-## 6. Logical Internet
+## 7. Logical Internet design
 
-The eventual topology will include:
-- Two or more transit providers.
-- Competing residential/business ISPs.
-- An Internet exchange with a route server and bilateral peering.
-- Hosting, DNS and content networks.
-- Residential, mobile and enterprise customer networks.
-- A virtual home network and virtual CELLNET network in a later phase.
+The planned ecosystem uses the existing allocations in docs/addressing-plan.md.
 
-Each operator receives a private-use ASN, address allocations and explicit routing policy. The exchange is a Layer 2 interconnection fabric; its route server distributes eligible routes but is not a transit forwarding hop.
+| ASN | Operator | Intended role |
+|---:|---|---|
+| 65001 | Titan Transit | Backbone and IP transit |
+| 65002 | AtlasNet | Competing backbone and IP transit |
+| 65101 | NovaTel | Residential and business ISP |
+| 65102 | FiberLink | Competing fiber ISP |
+| 65103 | AirWave | Wireless/mobile ISP |
+| 65201 | CloudCore | Hosting and cloud provider |
+| 65202 | StreamNet | Content and CDN provider |
+| 65301 | Atlas Registry | Simulated registry and DNS infrastructure |
+| 65401 | EnterpriseNet | Multihomed enterprise customer |
+| 65402 | CELLNET | Future virtual CELLNET network |
+| 65500 | Atlas-IX route server | IXP route-server ASN |
 
-## 7. Routing and service layers
+The IXP switching fabric is Layer 2. Its route server distributes eligible routes but is not a transit forwarding hop.
 
-| Function | Initial technology |
+The first GNS3 test uses Titan, FiberLink, NovaTel and AtlasNet as temporary roles for the four available devices. Final transit/peering relationships and policies will be designed after basic interoperability works.
+
+## 8. Routing and services
+
+| Function | Intended technology |
 |---|---|
-| Interior routing | OSPFv2 and OSPFv3 with FRR |
-| Inter-AS routing | eBGP with FRR |
-| Route policy | Prefix lists, route maps, communities, local preference and AS-path policy |
-| IPv4 | Synthetic lab-only address space |
+| Inter-AS routing | eBGP across Cisco IOS, IOS-XE, RouterOS and FRRouting |
+| Interior routing | OSPFv2/OSPFv3; IS-IS where useful |
+| Route policy | Prefix filters, route maps, communities, local preference, MED and AS-path policy |
+| IPv4 | Synthetic lab-only address space from docs/addressing-plan.md |
 | IPv6 | Documentation prefix for simulated global-like addressing; ULA for internal-only services |
-| NAT / CGNAT | nftables initially; RouterOS where useful |
+| NAT / CGNAT | RouterOS and/or Linux nftables |
 | Recursive DNS | Unbound |
 | Authoritative DNS | BIND 9 |
 | DHCP | Kea |
-| VPN | WireGuard, only for later virtual customer-network scenarios |
-| Monitoring | Lightweight tools first; Prometheus/Grafana when justified |
+| Traffic impairment | GNS3 link settings and/or Linux tc netem, selected per experiment |
+| Monitoring | Lightweight tools first; add larger stacks only when useful |
 
-DNS must be self-contained. Lab recursive resolvers will use the lab's own root hints and authoritative hierarchy, not the public DNS root system.
+DNS must be self-contained. Lab resolvers will use the lab's own test root/delegation hierarchy rather than depending on public DNS infrastructure.
 
-## 8. Reproducibility
+## 9. Reproducibility and image handling
 
-- Store topology YAML, node configs, templates, inventories and experiment definitions in Git.
-- Pin software versions and container images; record image digests.
-- Keep secrets out of the repository.
-- Prefer generated configurations from canonical YAML inventory.
-- Provide scripts for deploy, status, test, experiment, reset and destroy.
-- Ensure a clean deployment can reproduce the documented baseline.
-- Record resource use and convergence results for experiments.
+- Keep GNS3 project metadata, sanitized device configs, inventories and experiment notes in Git after their paths are confirmed.
+- Keep proprietary router images and virtual disks outside Git. Do not commit Cisco IOS/IOS-XE binaries or CHR disk images.
+- Never commit passwords, tokens, private keys or real customer data.
+- Record appliance template names, software versions, interface maps and compute placement.
+- Pin container image versions where practical.
+- Preserve the existing Containerlab topology and scripts as a separate reproducible implementation.
+- Record actual test output and limitations; do not describe an untested design as working.
 
-## 9. Growth strategy
+## 10. Growth strategy
 
-Start with two ISPs, one eBGP peering link and one customer network behind each ISP. Prove IPv4/IPv6 route exchange and forwarding. Then add OSPF inside provider networks, redundant paths, upstream transit, an IXP, NAT/CGNAT, DNS, hosting, traffic impairment and fault injection. Add CHR and virtual home/CELLNET networks only when justified.
+Start with the four-router multi-vendor chain and prove dual-stack eBGP. Then add OSPF inside providers, transit redundancy and policy, an IXP, customer access, NAT/CGNAT, DNS, hosting, traffic impairment and fault injection. Add virtual home and CELLNET networks only after the isolated simulated Internet is stable.
+
+Keep each step small and manually understandable. The goal is to learn networking, not to build a production control plane or a large automation framework before the first packets flow.
