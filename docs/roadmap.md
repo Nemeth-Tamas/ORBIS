@@ -16,12 +16,12 @@ Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, 
 | M0.4 | Capture resource baseline | Passed | CPU, fixed guest-visible RAM, swap, storage and relevant kernel modules recorded |
 | M0.5 | Verify nested KVM for CHR | Deferred | Not required for FRR/container-based mini-Internet; revisit only if a VM-based appliance is needed |
 | M0.6 | Install Docker and Containerlab | Passed | Docker and Containerlab installed; hello-world passed; non-root docker/clab_admins access verified |
-| M0.7 | Deploy first topology | In progress | Four nodes deployed and three links created; dual-stack eBGP, route exchange and customer forwarding still need validation |
-| M0.8 | Prove lab isolation | Not started | No simulated IPv4/IPv6 egress to physical/public networks; management SSH remains available |
+| M0.7 | Deploy and validate first topology | Passed | Four nodes deployed; all four dual-stack eBGP sessions Established; remote prefixes installed; bidirectional IPv4/IPv6 customer reachability and path traces pass |
+| M0.8 | Prove lab isolation | In progress | Manual DOCKER-USER rules blocked a forced IPv4 host-egress path; persistent policy, host-local services, Windows/Hyper-V and disconnected-WAN checks remain |
 
 ## M1 — First two-AS Internet
 
-**Status: In progress — first deployment succeeded; routing and customer data-plane tests pending.**
+**Status: Functional acceptance passed; final host and Windows isolation gate pending.**
 
 - NovaTel AS65101 and FiberLink AS65102.
 - Dual-stack eBGP over a point-to-point interconnect.
@@ -31,6 +31,8 @@ Status vocabulary: **Not started**, **In progress**, **Deferred**, **Blocked**, 
 - Traceroute confirms the two-router path.
 - No public IPv4 or IPv6 egress from customer nodes.
 - One-command deployment, testing and teardown.
+- Host forwarding policy applied from DOCKER-USER for IPv4 and IPv6.
+- Persistent systemd policy and forced host-egress acceptance test.
 
 ## M2 — Interior routing and redundancy
 
