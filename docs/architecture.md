@@ -36,17 +36,17 @@ Hyper-V is the outer hypervisor. Docker and Containerlab run inside the Ubuntu g
 | Resource | Confirmed configuration |
 |---|---|
 | vCPU | 12 |
-| RAM | Dynamic: 4 GiB startup, 2 GiB minimum, 16 GiB maximum |
-| Memory buffer / priority | 20% / 50 |
+| RAM | Fixed 16 GiB; Hyper-V Dynamic Memory disabled |
 | VHDX | 200 GB dynamically expanding |
 | VHDX location | E:\Hyper-V\Orbis |
 | Guest OS | Ubuntu Server 24.04.5 LTS |
 | Hyper-V generation | 2 |
-| Guest idle RAM observation | Approximately 1.8 GiB |
+| Guest RAM observation | 15 GiB total and 14 GiB available in free -h |
+| Docker memory observation | 16,766,554,112 bytes (approximately 15.62 GiB) |
 | Docker | 29.10.2 |
 | Containerlab | 0.83.0 |
 
-AMD-V is exposed to the guest and kvm_amd/kvm modules are loaded. Actual QEMU/KVM acceleration has not been tested and is not required for FRR containers. The deeper Dynamic Memory balloon-pressure test is also deferred.
+AMD-V is exposed to the guest and kvm_amd/kvm modules are loaded. Actual QEMU/KVM acceleration has not been tested and is not required for FRR containers. Hyper-V Dynamic Memory is disabled, so a balloon-pressure experiment is not currently applicable.
 
 ## 4. Network planes
 
@@ -77,7 +77,13 @@ The first topology defines a separate Docker bridge:
 - Containerlab external-access disabled.
 - No IPv6 management subnet in the initial lab.
 
-This bridge is an out-of-band control path for the containers, not simulated Internet transit. The configuration is committed but still requires runtime verification. The host's forwarding and Docker firewall rules must be audited; the topology is not declared isolated until the tests pass.
+The first successful deployment created this bridge and assigned:
+- FiberLink customer: 172.31.251.2.
+- NovaTel customer: 172.31.251.3.
+- FiberLink router: 172.31.251.4.
+- NovaTel router: 172.31.251.5.
+
+This bridge is an out-of-band control path for the containers, not simulated Internet transit. Its configuration is in place, but the host's forwarding and Docker firewall rules still require audit. The topology is not declared isolated until the explicit egress and disconnected-WAN tests pass.
 
 ### 4.4 Simulated data plane
 
@@ -94,7 +100,12 @@ NovaTel AS65101  ===== dual-stack ==== FiberLink AS65102
                    eBGP
 ~~~
 
-Each ISP advertises only its own customer prefix. Both ISP routers have no default route in the initial topology. Each customer uses its local ISP as its default gateway. Thus there is no simulated upstream transit or public Internet route in the first experiment.
+The successful initial deployment created these links:
+- customer-novatel:eth1 ↔ novatel:eth1.
+- novatel:eth2 ↔ fiberlink:eth2.
+- fiberlink:eth1 ↔ customer-fiberlink:eth1.
+
+Each ISP is configured to advertise only its own customer prefix. Both ISP routers are configured without a default route in the initial topology. Each customer uses its local ISP router as the default gateway. Thus there is no intended simulated upstream transit or public Internet route in the first experiment. Actual BGP and forwarding behavior remain to be tested.
 
 ### 4.5 Isolation acceptance checks
 
@@ -115,7 +126,7 @@ Isolation must be tested, not inferred from the topology drawing or the absence 
 ### Primary implementation
 
 - Containerlab for topology lifecycle and link definitions.
-- FRRouting native Containerlab kind for routing nodes.
+- Containerlab's native FRR node kind for routing nodes.
 - Lightweight Linux containers for endpoints, services and traffic generators.
 - Linux bridges and veth pairs for virtual Ethernet.
 - Linux traffic control/netem for delay, jitter, loss and rate shaping.
