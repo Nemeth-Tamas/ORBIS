@@ -20,15 +20,30 @@ assert_bgp_established() {
   local node="$1"
   local peer="$2"
   local family="$3"
-  local output
+  local output peer_line state
 
-  output="$(docker exec "${node}" vtysh -c "show bgp ${family} unicast neighbors ${peer}" 2>&1 || true)"
-  if ! grep -q "BGP state = Established" <<<"${output}"; then
-    echo "FAIL: ${family} BGP session from ${node} to ${peer} is not Established." >&2
+  output="$(docker exec "${node}" vtysh \
+    -c "show bgp ${family} unicast summary" 2>&1)" || {
+      echo "FAIL: Could not retrieve ${family} BGP summary from ${node}." >&2
+      return 1
+    }
+
+  if ! peer_line="$(awk -v peer="${peer}" \
+    '$1 == peer { print; found=1 } END { if (!found) exit 1 }' \
+    <<<"${output}")"; then
+    echo "FAIL: Neighbor ${peer} not found on ${node}." >&2
     printf '%s\n' "${output}" >&2
-    exit 1
+    return 1
   fi
-  echo "PASS: ${family} BGP session from ${node} to ${peer} is Established."
+
+  state="$(awk '{print $10}' <<<"${peer_line}")"
+
+  if [[ ! "${state}" =~ ^[0-9]+$ ]]; then
+    echo "FAIL: BGP session ${node} -> ${peer} is not Established (${state})." >&2
+    return 1
+  fi
+
+  echo "PASS: ${family} BGP session ${node} -> ${peer} Established (${state} prefixes received)."
 }
 
 assert_no_router_default() {

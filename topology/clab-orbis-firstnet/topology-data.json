@@ -1,0 +1,259 @@
+{
+  "name": "orbis-firstnet",
+  "type": "clab",
+  "clab": {
+    "config": {
+      "prefix": "clab",
+      "mgmt": {
+        "network": "orbis-firstnet-mgmt",
+        "bridge": "br-c6016bb43263",
+        "ipv4-subnet": "172.31.251.0/24",
+        "ipv4-gw": "172.31.251.1",
+        "external-access": false,
+        "driver-opts": {
+          "com.docker.network.bridge.enable_ip_masquerade": "false"
+        },
+        "ipam": {
+          "provider": "containerlab"
+        }
+      }
+    }
+  },
+  "ssh-pub-keys": [],
+  "nodes": {
+    "customer-fiberlink": {
+      "index": "0",
+      "shortname": "customer-fiberlink",
+      "longname": "clab-orbis-firstnet-customer-fiberlink",
+      "fqdn": "customer-fiberlink.orbis-firstnet.io",
+      "group": "",
+      "labdir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/customer-fiberlink",
+      "kind": "linux",
+      "image": "wbitt/network-multitool:3.24.4",
+      "mgmt-net": "orbis-firstnet-mgmt",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.31.251.2",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-c6016bb43263",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/customer-fiberlink",
+        "clab-node-longname": "clab-orbis-firstnet-customer-fiberlink",
+        "clab-node-name": "customer-fiberlink",
+        "clab-node-type": "",
+        "clab-owner": "notmikee",
+        "clab-topo-file": "/home/notmikee/ORBIS/topology/first-network.clab.yml",
+        "containerlab": "orbis-firstnet"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 11443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 1180,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "customer-novatel": {
+      "index": "1",
+      "shortname": "customer-novatel",
+      "longname": "clab-orbis-firstnet-customer-novatel",
+      "fqdn": "customer-novatel.orbis-firstnet.io",
+      "group": "",
+      "labdir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/customer-novatel",
+      "kind": "linux",
+      "image": "wbitt/network-multitool:3.24.4",
+      "mgmt-net": "orbis-firstnet-mgmt",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.31.251.3",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-c6016bb43263",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/customer-novatel",
+        "clab-node-longname": "clab-orbis-firstnet-customer-novatel",
+        "clab-node-name": "customer-novatel",
+        "clab-node-type": "",
+        "clab-owner": "notmikee",
+        "clab-topo-file": "/home/notmikee/ORBIS/topology/first-network.clab.yml",
+        "containerlab": "orbis-firstnet"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 11443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 1180,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "fiberlink": {
+      "index": "2",
+      "shortname": "fiberlink",
+      "longname": "clab-orbis-firstnet-fiberlink",
+      "fqdn": "fiberlink.orbis-firstnet.io",
+      "group": "",
+      "labdir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/fiberlink",
+      "kind": "frr",
+      "image": "quay.io/frrouting/frr:containerlab-10.7.1",
+      "mgmt-net": "orbis-firstnet-mgmt",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.31.251.4",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-c6016bb43263",
+        "clab-node-group": "",
+        "clab-node-kind": "frr",
+        "clab-node-lab-dir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/fiberlink",
+        "clab-node-longname": "clab-orbis-firstnet-fiberlink",
+        "clab-node-name": "fiberlink",
+        "clab-node-type": "",
+        "clab-owner": "notmikee",
+        "clab-topo-file": "/home/notmikee/ORBIS/topology/first-network.clab.yml",
+        "containerlab": "orbis-firstnet"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 22,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "novatel": {
+      "index": "3",
+      "shortname": "novatel",
+      "longname": "clab-orbis-firstnet-novatel",
+      "fqdn": "novatel.orbis-firstnet.io",
+      "group": "",
+      "labdir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/novatel",
+      "kind": "frr",
+      "image": "quay.io/frrouting/frr:containerlab-10.7.1",
+      "mgmt-net": "orbis-firstnet-mgmt",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.31.251.5",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-c6016bb43263",
+        "clab-node-group": "",
+        "clab-node-kind": "frr",
+        "clab-node-lab-dir": "/home/notmikee/ORBIS/topology/clab-orbis-firstnet/novatel",
+        "clab-node-longname": "clab-orbis-firstnet-novatel",
+        "clab-node-name": "novatel",
+        "clab-node-type": "",
+        "clab-owner": "notmikee",
+        "clab-topo-file": "/home/notmikee/ORBIS/topology/first-network.clab.yml",
+        "containerlab": "orbis-firstnet"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 22,
+          "protocol": "tcp"
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "endpoints": {
+        "a": {
+          "node": "customer-novatel",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:1a:c8:8d",
+          "peer": "z"
+        },
+        "z": {
+          "node": "novatel",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:83:49:d7",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "novatel",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:35:ce:b5",
+          "peer": "z"
+        },
+        "z": {
+          "node": "fiberlink",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:4b:95:97",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "fiberlink",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:32:bf:ad",
+          "peer": "z"
+        },
+        "z": {
+          "node": "customer-fiberlink",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:90:e1:fc",
+          "peer": "a"
+        }
+      }
+    }
+  ]
+}

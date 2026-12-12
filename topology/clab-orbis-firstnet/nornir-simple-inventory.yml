@@ -1,0 +1,21 @@
+---
+fiberlink:
+    username: admin
+    password: admin
+    platform: frr
+    hostname: 172.31.251.4
+novatel:
+    username: admin
+    password: admin
+    platform: frr
+    hostname: 172.31.251.5
+customer-fiberlink:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.31.251.2
+customer-novatel:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.31.251.3
